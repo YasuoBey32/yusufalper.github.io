@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SOSYA · Acil Durum</title>
+<meta name="description" content="SOSYA: tek hareketle acil durum mesajı, konum ve siren. Yusuf Alper.">
+<meta name="theme-color" content="#FAF8F8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SOSYA">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><img src="icon.png" alt="">SOSYA</div>
+    <div class="row" style="gap:8px">
+      <button class="pill warn" id="statusPill"><i></i><span>Kurulum</span></button>
+      <button class="gear" id="gearBtn" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+  </header>
+
+  <div id="home">
+    <div class="half msg" id="topBtn">
+      <div class="fill"></div>
+      <button class="reset" id="resetBtn">Baştan al</button>
+      <div class="ic" id="topIc"></div>
+      <h1 id="topTitle">ACİL MESAJ</h1>
+      <p id="topSub">1,5 saniye basılı tut</p>
+      <div class="stat" id="topStat"></div>
+      <div class="cnt"></div>
+    </div>
+    <div class="half siren" id="botBtn">
+      <div class="fill"></div>
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></div>
+      <h1>SİREN</h1>
+      <p>1,5 saniye basılı tut · son ses polis sireni çalar, etraftakiler duyar</p>
+      <div class="cnt"></div>
+    </div>
+  </div>
+</div>
+
+<!-- siren overlay -->
+<div class="ov" id="sirenOv">
+  <h1>SİREN ÇALIYOR</h1>
+  <p id="sirenNote">Ses en yükseğe alındı</p>
+  <button id="sirenStop">DURDUR</button>
+</div>
+
+<!-- 112 call helper -->
+<div class="ov" id="callOv">
+  <button class="btn red full" id="callBig" style="height:96px;font-size:28px;font-weight:900;border-radius:26px;margin-top:6px">📞 112'Yİ ARA</button>
+  <div id="callStatus" style="margin-top:12px"></div>
+  <h2 style="font-size:19px;margin-top:14px">Görevliye bunları söyle</h2>
+  <div id="sayBox"></div>
+  <div class="btns" style="margin-top:16px">
+    <button class="btn full" id="callShare">Konumu paylaş</button>
+    <button class="btn full" id="callClose">Kapat</button>
+  </div>
+</div>
+
+<!-- settings -->
+<div id="settings">
+  <div class="top">
+    <button class="icon-btn" id="setBack" aria-label="Geri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h2>Ayarlar</h2>
+  </div>
+  <div class="body">
+    <div class="sec">Acil kişiler (en fazla 5)</div>
+    <div class="card" id="contactList"></div>
+    <div class="btns" style="margin:0 0 4px">
+      <button class="btn red" id="pickC">Rehberden seç</button>
+      <button class="btn" id="manualC">Elle ekle</button>
+      <button class="btn" id="testBtn">Deneme SMS</button>
+    </div>
+
+    <div class="sec">Bilgilerim</div>
+    <div class="card">
+      <label class="f"><span>Ad Soyad</span><input class="in" data-p="name" placeholder="Örn. Yusuf Alper"></label>
+      <div class="f" style="margin-bottom:14px"><span style="display:block;font-size:12.5px;font-weight:700;color:var(--mut);margin:0 2px 8px">Kan grubu</span><div class="chips" id="bloodChips"></div></div>
+      <label class="f"><span>Sağlık notu (alerji, ilaç, hastalık)</span><textarea class="in" data-p="allergies" placeholder="Örn. Penisilin alerjisi, astım"></textarea></label>
+      <label class="f" style="margin-bottom:0"><span>Ev adresi (isteğe bağlı)</span><textarea class="in" data-p="address" placeholder="112'ye söylemek için"></textarea></label>
+      <div class="btns"><button class="btn sm" id="previewCard">Kilit ekranı sağlık kartı</button></div>
+    </div>
+
+    <div class="sec">Acil arama</div>
+    <div class="card">
+      <p class="s" style="margin-bottom:10px">Mesajlardan sonra ikinci basılı tutuşta aranacak numara.</p>
+      <div class="seg" id="segNum"><button data-v="112">112</button><button data-v="155">155 Polis</button><button data-v="156">156 Jandarma</button></div>
+    </div>
+
+    <div class="sec">Seçenekler</div>
+    <div class="card">
+      <div class="set"><div class="grow"><b>WhatsApp'tan da gönder</b><small>SMS ile birlikte tüm kişilerine WhatsApp mesajı gider</small></div><button class="sw" id="swWa"></button></div>
+      <div class="set" id="rowWaAuto"><div class="grow"><b>WhatsApp otomatik gönderim</b><small id="waAutoSub">Gönder'e SOSYA basar</small></div><button class="btn sm" id="waAutoBtn">Aç</button></div>
+      <div class="set" id="rowStrobe"><div class="grow"><b>Sirende flaş yanıp sönsün</b><small>Karanlıkta görünmeni sağlar</small></div><button class="sw" id="swStrobe"></button></div>
+      <div class="set" id="rowNotif"><div class="grow"><b>Bildirimde SOS kısayolu</b><small>Bildirim çubuğunda SOS ve Siren hep hazır</small></div><button class="sw" id="swNotif"></button></div>
+      <div class="set" id="rowTile"><div class="grow"><b>Hızlı ayarlar kutucuğu</b><small>Kilitliyken aşağı kaydır, SOS'a dokun</small></div><button class="btn sm" id="addTile">Ekle</button></div>
+      <div class="set" id="rowWidget"><div class="grow"><b>Ana ekran widget'ı</b><small>SOS, Siren, Sağlık Kartı</small></div><button class="btn sm" id="addWidget">Ekle</button></div>
+      <div class="set" id="rowHome" style="display:none"><div class="grow"><b>Ana ekrana ekle</b><small>Uygulama gibi tek dokunuşla açılsın</small></div><button class="btn sm red" id="addHome">Nasıl?</button></div>
+    </div>
+
+    <div class="sec">İzinler</div>
+    <div class="card" id="permList"></div>
+
+    <div class="sec">Geçmiş</div>
+    <div class="card"><div class="hist" id="histList"></div><div class="btns"><button class="btn ghost sm" id="clearHist">Temizle</button></div></div>
+
+    <div class="sec">Hakkında</div>
+    <div class="card">
+      <div class="dev"><img src="icon.png" style="width:52px;height:52px;border-radius:15px"><div class="grow"><h3 style="margin:0">SOSYA <span id="ver" style="color:var(--mut);font-weight:600;font-size:13px">2.0</span></h3><p class="s">Acil durumda tek hareketle yardım</p></div></div>
+      <div class="set" style="margin-top:10px"><div class="grow"><small>Geliştirici</small><b>Yusuf Alper</b></div></div>
+      <div class="set"><div class="grow"><small>Web sitesi</small><b class="link" id="siteLink">www.yusufalper.com.tr</b></div></div>
+      <p class="s" style="margin-top:10px">Acil durumda her zaman 112'yi ara. SOSYA 112'nin yerine geçmez; SMS şebekeye, konum GPS'e bağlıdır. Bilgilerin sadece bu telefonda saklanır.</p>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+<script src="native-web.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
