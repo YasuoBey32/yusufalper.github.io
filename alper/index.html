@@ -31,7 +31,7 @@
 <link rel="preload" href="/assets/fonts/unbounded-latin-300-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/manrope-latin-300-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/style.css?v=6570d98c">
-<link rel="stylesheet" href="/assets/css/programlar.css?v=2">
+<link rel="stylesheet" href="/assets/css/programlar.css?v=4">
 <script nonce="MfGu2Jz9h50a82BCaTtklxhS">(function(d){var h=d.documentElement;h.classList.remove('no-js');h.classList.add('js');try{if(sessionStorage.getItem('ya-intro')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches){h.classList.add('intro-done')}}catch(e){}})(document);</script>
 <script type="application/ld+json" nonce="MfGu2Jz9h50a82BCaTtklxhS">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://yusufalper.com.tr/#website","url":"https://yusufalper.com.tr/","name":"Yusuf Alper","inLanguage":"tr-TR","publisher":{"@id":"https://yusufalper.com.tr/#person"}},{"@type":"Person","@id":"https://yusufalper.com.tr/#person","name":"Yusuf Alper","url":"https://yusufalper.com.tr/","image":"https://yusufalper.com.tr/assets/img/yusuf-alper-portre-kare.webp","jobTitle":"Siber Güvenlik & Donanım Ar-Ge","email":"mailto:yusuf571tr@gmail.com","birthPlace":{"@type":"Place","name":"Bursa"},"alumniOf":{"@type":"CollegeOrUniversity","name":"Afyon Kocatepe Üniversitesi"},"knowsLanguage":["tr","en"],"knowsAbout":["Siber Güvenlik","Kali Linux","Sızma Testi","RF Mühendisliği","ESP32","CC1101","Python","Java","Kotlin","C++","PHP","Uluslararası Ticaret","Finans"],"sameAs":["https://www.instagram.com/yyusufalp32","https://t.me/yyusufalp32","https://github.com/YasuoBey32"]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ana Sayfa","item":"https://yusufalper.com.tr/"},{"@type":"ListItem","position":2,"name":"Geliştirdiğim Programlar","item":"https://yusufalper.com.tr/programlar"},{"@type":"ListItem","position":3,"name":"ALPER","item":"https://yusufalper.com.tr/alper/"}]}]}</script>
 <script src="/assets/js/app.js?v=755f064c" defer></script>
@@ -172,6 +172,36 @@
         <li>Uygulamada bilgisayarının IP adresini ve <b>:3000</b> yaz (ör. <code>192.168.1.5:3000</code>), <b>BAĞLAN</b>'a bas. IP için Windows'ta <code>ipconfig</code>.</li>
       </ol>
       <a class="btn btn--glass" href="/alper/ALPER-v1.1.apk" download data-magnetic><span>APK'yı indir</span><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+    <div class="glass atermux" data-reveal="up" id="termux">
+      <p class="eyebrow">Bilgisayarsız · Termux</p>
+      <h3>Sadece telefonla çalıştır</h3>
+      <p>ALPER'i bilgisayar olmadan, doğrudan telefonunda sunucu olarak çalıştırabilirsin. İlk kurulum 10–15 dakika sürer, yaklaşık 3 GB yer ister.</p>
+      <ol>
+        <li><a href="https://f-droid.org/packages/com.termux/" target="_blank" rel="noopener"><b>Termux</b></a>'u F-Droid'den kur (Play Store sürümü eski).</li>
+        <li>Paketleri güncelle ve Ubuntu kur:
+<pre><code>termux-change-repo
+pkg update -y &amp;&amp; pkg upgrade -y
+pkg install -y python proot-distro
+proot-distro install ubuntu
+proot-distro login ubuntu</code></pre>
+          <small><code>termux-change-repo</code> ekranında Enter'a bas, “Mirrors in Europe”ı boşlukla seçip tekrar Enter. Saat dilimi sorulursa Europe → Istanbul.</small></li>
+        <li>Ubuntu içinde Node.js ve Git:
+<pre><code>apt update &amp;&amp; apt install -y git nodejs npm
+node -v</code></pre>
+          <small>Sürüm 20'den küçükse: <code>npm install -g n &amp;&amp; n 22 &amp;&amp; hash -r</code></small></li>
+        <li>ALPER'i indir, derle, başlat:
+<pre><code>git clone https://github.com/YasuoBey32/alper.git
+cd alper
+npm install
+npm run build
+npm start</code></pre></li>
+        <li>“Ready” yazınca Chrome'da <b>localhost:3000</b> aç ya da ALPER APK'da <code>127.0.0.1</code> yaz.</li>
+        <li>Bir kerelik kısayol (Termux'un kendi ekranında, <code>exit</code> ile Ubuntu'dan çıkıp):
+<pre><code>echo "alias alper='proot-distro login ubuntu -- bash -c \"cd ~/alper &amp;&amp; npm start\"'" &gt;&gt; ~/.bashrc &amp;&amp; source ~/.bashrc</code></pre>
+          <small>Bundan sonra Termux'u açıp sadece <code>alper</code> yaz. Kapatmak için <code>CTRL</code> + <code>C</code>. Termux açık kalmalı; bildirimden “Acquire wakelock”a bas.</small></li>
+        <li>Güncelleme: <code>proot-distro login ubuntu</code>, sonra <code>cd alper &amp;&amp; git pull &amp;&amp; npm install &amp;&amp; npm run build</code>.</li>
+      </ol>
     </div>
   </div>
 </section>
