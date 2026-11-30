@@ -46,3 +46,7 @@
 .ainstall pre{margin:10px 0 8px;padding:14px 16px;border-radius:12px;background:#0b1118;border:1px solid rgba(0,255,156,.25);overflow-x:auto;-webkit-overflow-scrolling:touch}
 .ainstall pre code{font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#00FF9C;background:none;padding:0;white-space:pre}
 .ainstall small{display:block;color:var(--ink2);opacity:.85;font-size:13px;line-height:1.55}
+
+.afeats>.glass{border-radius:var(--r-lg);padding:26px 26px 24px}
+.afeats>.glass h3{font-family:"YA Display",sans-serif;font-weight:600;font-size:19px;margin:0 0 8px;color:var(--ink)}
+.afeats>.glass p{margin:0;color:var(--ink2);line-height:1.6;font-size:15px}
