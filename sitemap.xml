@@ -147,4 +147,10 @@
     <lastmod>2026-12-16</lastmod>
     <image:image><image:loc>https://yusufalper.com.tr/assets/img/esp32-s3-lilygo-nrf24-spektrum.webp</image:loc><image:title>Yusuf Alper ESP32-S3 LilyGO NRF24 + CC1101 RF Tarayıcı</image:title></image:image>
   </url>
+  <url>
+    <loc>https://yusufalper.com.tr/galeri/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+  </url>
 </urlset>
