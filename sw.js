@@ -1,6 +1,6 @@
 /* Yusuf Alper | Çevrimdışı katman. Tüm tasarım özel lisanslıdır. */
 'use strict';
-var VERSION = 'ya-v17';
+var VERSION = 'ya-v18';
 var STATIC = VERSION + '-static';
 var PAGES = VERSION + '-pages';
 var OFFLINE = '/cevrimdisi.html';
