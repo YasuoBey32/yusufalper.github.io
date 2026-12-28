@@ -5,7 +5,7 @@ import { loadDb, dbInfo, dbCounts, dbLoaded, remoteVersion } from './db.js';
 import { loadRules } from './rules.js';
 import { checkUrl } from './urlcheck.js';
 import { K, isNative, isIOS, isStandalone, fileUrl, AppPlugin, on } from './native.js';
-import { scanFiles, runDeviceScan, showReport, showDeviceResult, findHtml, exportRec, itemHtml, showApp, scanner } from './scanui.js';
+import { scanFiles, runDeviceScan, showReport, showDeviceResult, findHtml, exportRec, itemHtml, showApp, scanner, grantAllFiles, waitResume } from './scanui.js';
 import * as T from './tools.js';
 import { loadHistory, removeHistory, saveHistory, addHistory, dt } from './report.js';
 import { vtUrl, VtError } from './vt.js';
@@ -20,6 +20,7 @@ async function boot() {
   try { await loadRules('rules/'); } catch (e) { console.warn(e); }
   if (isNative) { try { S.status = await K.getStatus(); } catch (e) { S.status = null; } }
   await initDb();
+  if (isNative && !allGranted(S.status)) await onboarding();
   render();
   if (S.status && S.status.launch) handleLaunch(S.status.launch);
   if (isNative) {
@@ -31,9 +32,64 @@ async function boot() {
       AppPlugin.exitApp();
     });
     window.addEventListener('ak-status', async () => { S.status = await K.getStatus(); if (tab === 'home') render(); });
-    document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible') { S.status = await K.getStatus(); if (tab === 'home' && $('#sheet').hidden) render(); } });
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState !== 'visible' || onbOpen) return;
+      S.status = await K.getStatus();
+      if (!allGranted(S.status) && $('#scanner').hidden) { closeSheet(); await onboarding(); render(); return; }
+      if (tab === 'home' && $('#sheet').hidden) render();
+    });
   }
   setTimeout(autoUpdate, 4000);
+}
+
+
+// ---------------------------------------------------------------- izin karşılama ekranı (zorunlu)
+const PERMS = [
+  { k: 'allFiles', i: '📁', t: 'Tüm dosyalara erişim', d: 'Depolamadaki tüm dosyaları, indirilenleri, WhatsApp/Telegram belgelerini ve arşivleri tarayabilmem için.' },
+  { k: 'appsVisible', i: '📱', t: 'Yüklü uygulamaları görme', d: 'Telefonundaki uygulamaları imza ve izin analiziyle denetlemek için. Kurulumda otomatik verilir.' },
+  { k: 'notifications', i: '🔔', t: 'Bildirimler', d: 'Tehdit bulunduğunda ve gerçek zamanlı koruma çalışırken seni anında uyarmak için.' },
+  { k: 'battery', i: '🔋', t: 'Pil optimizasyonundan muafiyet', d: 'Gerçek zamanlı koruma ve zamanlanmış taramaların Android tarafından durdurulmaması için.' },
+  { k: 'location', i: '📶', t: 'Konum (Wi-Fi ağ adı)', d: 'Android, bağlı Wi-Fi ağının adını ve şifreleme türünü sadece konum izniyle gösteriyor. Konumun hiçbir yere gönderilmez.' },
+  { k: 'camera', i: '🔳', t: 'Kamera', d: 'QR kodlarını açmadan önce taramak için. Görüntü kaydedilmez.' }
+];
+export function allGranted(st) { return !!st && PERMS.every((p) => st[p.k]); }
+let onbOpen = false;
+const tried = {};
+async function onboarding() {
+  onbOpen = true;
+  document.body.classList.add('onb');
+  return new Promise((resolve) => {
+    const draw = () => {
+      const st = S.status || {};
+      const n = PERMS.filter((p) => st[p.k]).length;
+      view.innerHTML = `<div class="view onbv">
+        <div class="onb-hero"><img src="icons/emblem.png" alt="" width="92" height="92"><p class="eyebrow">AlperKalkan ${esc(CFG.version)} · Kurulum</p><h1>Korumayı başlatalım</h1><p class="lead">Telefonunu eksiksiz koruyabilmem için aşağıdaki izinlerin hepsi gerekli. Her biri sadece cihaz içi tarama için kullanılır; hiçbir verin bir sunucuya gönderilmez.</p></div>
+        <div class="onb-prog"><div class="row between"><b>${n}/${PERMS.length} izin verildi</b><span class="muted small">${n === PERMS.length ? 'Hazır' : 'Kalan: ' + (PERMS.length - n)}</span></div><div class="progress"><b style="width:${Math.round(n / PERMS.length * 100)}%"></b></div></div>
+        <div class="permlist">${PERMS.map((p) => `<div class="permrow ${st[p.k] ? 'ok' : ''}"><span class="pi">${p.i}</span><div class="grow"><b>${p.t}</b><span>${p.d}</span></div>${st[p.k] ? '<span class="tick" aria-label="verildi">✓</span>' : `<button class="btn btn-p btn-sm" data-g="${p.k}">${tried[p.k] ? 'Ayarlardan aç' : 'İzin ver'}</button>`}</div>`).join('')}</div>
+        <button class="btn btn-p btn-block btn-lg" id="onbGo" ${n === PERMS.length ? '' : 'disabled'}>${n === PERMS.length ? 'Devam' : 'Devam için tüm izinleri ver'}</button>
+        <p class="foot">İzinleri istediğin zaman Ayarlar › Uygulamalar › AlperKalkan’dan yönetebilirsin. Bir izin kapatılırsa bu ekran yeniden açılır.</p></div>`;
+      $$('[data-g]').forEach((b) => b.onclick = () => grant(b.dataset.g));
+      $('#onbGo').onclick = () => { if (!allGranted(S.status)) return; localStorage.setItem('ak_onboarded', '1'); document.body.classList.remove('onb'); onbOpen = false; document.removeEventListener('visibilitychange', vis); resolve(); };
+    };
+    const refresh = async () => { try { S.status = await K.getStatus(); } catch (e) { /* */ } draw(); };
+    const vis = () => { if (document.visibilityState === 'visible') setTimeout(refresh, 350); };
+    document.addEventListener('visibilitychange', vis);
+    const grant = async (k) => {
+      try {
+        if (tried[k] && k !== 'allFiles' && k !== 'battery') { await K.openSettings({ target: k === 'notifications' ? 'notifications' : 'app' }); await waitResume(); }
+        else if (k === 'allFiles') { await grantAllFiles(); }
+        else if (k === 'notifications') { const r = await K.requestNotifications(); if (!r.granted) tried[k] = true; }
+        else if (k === 'location') { const r = await K.requestLocation(); if (!r.granted) tried[k] = true; }
+        else if (k === 'camera') { const r = await K.requestCamera(); if (!r.granted) tried[k] = true; }
+        else if (k === 'battery') { const r = await K.requestBattery(); if (!r.granted) await waitResume(); }
+        else if (k === 'appsVisible') { await K.openSettings({ target: 'app' }); await waitResume(); }
+      } catch (e) { toast('Ayar açılamadı: ' + (e.message || e)); tried[k] = true; }
+      await refresh();
+      if (S.status && S.status[k]) toast('İzin verildi ✓', 1600);
+      else if (tried[k]) toast('İzin verilmedi. “Ayarlardan aç” ile uygulama ayarlarından açabilirsin.', 3500);
+    };
+    draw();
+  });
 }
 
 async function initDb() {
@@ -48,7 +104,14 @@ function pill() {
   p.querySelector('span').textContent = i ? `${num(dbCounts().sha256)} imza` : 'Veritabanı yok';
   p.onclick = () => go('settings');
 }
+async function appUpdateCheck() {
+  try {
+    const v = await K.checkAppUpdate({ url: CFG.site + 'version.json' }); const cur = CFG.versionCode || 0;
+    if (v.versionCode > cur) { S.appUpdate = { version: v.version, url: new URL(v.apk, CFG.site).href }; if (tab === 'home' && $('#sheet').hidden && !onbOpen) render(); }
+  } catch (e) { /* çevrimdışı */ }
+}
 async function autoUpdate() {
+  if (isNative && navigator.onLine) appUpdateCheck();
   const last = +localStorage.getItem('ak_dbcheck') || 0;
   if (Date.now() - last < 12 * 3600 * 1000 || !navigator.onLine) return;
   localStorage.setItem('ak_dbcheck', String(Date.now()));
@@ -91,21 +154,28 @@ function protection() {
   const tips = []; let score = 100;
   const i = dbInfo();
   const dbAgeDays = i ? (Date.now() - new Date(i.date.replace(' +03', '+03:00').replace(' ', 'T')).getTime()) / 86400000 : 999;
-  if (!i) { score -= 40; tips.push({ k: 'bad', i: '⛔', t: 'İmza veritabanı yüklenemedi', s: 'Ayarlar’dan güncellemeyi dene.', go: 'settings' }); }
-  else if (dbAgeDays > 14) { score -= 10; tips.push({ k: '', i: '🗄', t: 'Veritabanı ' + Math.floor(dbAgeDays) + ' günlük', s: 'Yeni zararlıları tanımak için güncelle.', go: 'settings' }); }
+  if (!i) { score -= 30; tips.push({ k: 'bad', i: '⛔', t: 'İmza veritabanı yüklenemedi', s: 'Ayarlar’dan güncellemeyi dene.', go: 'settings' }); }
+  else if (dbAgeDays > 14) { score -= 6; tips.push({ k: '', i: '🗄', t: 'Veritabanı ' + Math.floor(dbAgeDays) + ' günlük', s: 'Yeni zararlıları tanımak için güncelle.', go: 'settings' }); }
+  if (S.appUpdate) tips.unshift({ k: 'ok', i: '⬆️', t: 'Yeni sürüm: AlperKalkan ' + S.appUpdate.version, s: 'Güncellemeyi indirip yükle; mevcut sürümün üstüne kurulur.', url: S.appUpdate.url });
   if (isNative) {
     const st = S.status || {};
     const last = +localStorage.getItem('ak_lastScan') || 0;
-    if (!last) { score -= 25; tips.push({ k: 'bad', i: '🔍', t: 'Henüz cihaz taraması yapmadın', s: 'İlk taramayı başlat; birkaç dakika sürer.', act: 'quick' }); }
-    else if (Date.now() - last > 7 * 86400000) { score -= 15; tips.push({ k: '', i: '🔍', t: 'Son tarama ' + ago(last), s: 'Haftada en az bir tarama önerilir.', act: 'quick' }); }
-    if (!st.realtime) { score -= 15; tips.push({ k: '', i: '⚡', t: 'Gerçek zamanlı koruma kapalı', s: 'Yeni uygulamalar ve indirmeler otomatik taransın.', tool: 'realtime' }); }
-    if (!st.allFiles) { score -= 10; tips.push({ k: '', i: '📁', t: 'Dosya erişimi verilmedi', s: 'Depolamayı tarayabilmem için gerekli.', perm: 'files' }); }
+    if (!last) { score -= 10; tips.push({ k: 'bad', i: '🔍', t: 'Henüz cihaz taraması yapmadın', s: 'İlk tam taramayı başlat; genelde 1-2 dakika sürer.', act: 'full' }); }
+    else if (Date.now() - last > 7 * 86400000) { score -= 6; tips.push({ k: '', i: '🔍', t: 'Son tarama ' + ago(last), s: 'Haftada en az bir tarama önerilir.', act: 'quick' }); }
+    if (!st.realtime) { score -= 8; tips.push({ k: '', i: '⚡', t: 'Gerçek zamanlı koruma kapalı', s: 'Yeni uygulamalar ve indirmeler otomatik taransın.', tool: 'realtime', btn: 'Aç' }); }
+    if (!st.allFiles) { score -= 8; tips.push({ k: '', i: '📁', t: 'Dosya erişimi verilmedi', s: 'Depolamayı tarayabilmem için gerekli.', perm: 'files', btn: 'İzin ver' }); }
+    if (!st.notifications) { score -= 3; tips.push({ k: '', i: '🔔', t: 'Bildirimler kapalı', s: 'Tehdit uyarılarını kaçırırsın.', tool: 'notif', btn: 'Aç' }); }
     if (!st.scheduleHours) tips.push({ k: '', i: '🗓', t: 'Zamanlanmış tarama kapalı', s: 'Arka planda düzenli tarama ayarla.', tool: 'schedule' });
-    const ld = S.lastDevice; const threats = ld?.rec?.summary?.threats || 0;
-    if (threats) { score -= Math.min(45, threats * 25); tips.unshift({ k: 'bad', i: '☣️', t: threats + ' tehdit çözülmeyi bekliyor', s: 'Son taramanın sonuçlarını aç.', device: true }); }
+    const ld = S.lastDevice; const threats = ld?.rec?.summary?.threats ?? (+localStorage.getItem('ak_lastThreats') || 0);
+    if (threats) { score -= Math.min(60, threats * 25); tips.unshift({ k: 'bad', i: '☣️', t: threats + ' tehdit çözülmeyi bekliyor', s: 'Son taramanın sonuçlarını aç.', device: true }); }
     let dev = null; try { dev = JSON.parse(localStorage.getItem('ak_dev') || 'null'); } catch (e) { /* */ }
     if (!dev) tips.push({ k: '', i: '🛡', t: 'Cihaz güvenliği kontrol edilmedi', s: 'Ekran kilidi, USB hata ayıklama, root, yama yaşı…', tool: 'device' });
-    else if (dev.bad) { score -= Math.min(24, dev.bad * 8); tips.push({ k: 'bad', i: '🛡', t: dev.bad + ' cihaz ayarı risk oluşturuyor', s: 'Cihaz güvenliği listesini aç.', tool: 'device' }); }
+    else {
+      let pen = 0; if (dev.lock === 'bad') pen += 15;
+      pen += Math.max(0, (dev.bad || 0) - (dev.lock === 'bad' ? 1 : 0)) * 6 + (dev.warn || 0) * 2;
+      score -= Math.min(25, pen);
+      if (dev.bad) tips.push({ k: 'bad', i: '🛡', t: dev.bad + ' cihaz ayarı risk oluşturuyor', s: dev.lock === 'bad' ? 'Ekran kilidi yok. Cihaz güvenliği listesini aç.' : 'Cihaz güvenliği listesini aç.', tool: 'device' });
+    }
     if (st.quarantine) tips.push({ k: 'ok', i: '🗃', t: st.quarantine + ' dosya karantinada', s: 'Karantina yöneticisini aç.', tool: 'quarantine' });
   } else {
     if (!isStandalone) tips.push({ k: '', i: '📲', t: 'Ana ekrana ekle', s: isIOS ? 'Safari’de Paylaş › Ana Ekrana Ekle. Uygulama gibi açılır, çevrimdışı da çalışır.' : 'Tarayıcı menüsünden “Ana ekrana ekle”yi seç.', ios: true });
@@ -138,7 +208,7 @@ function renderHome() {
   </div>
   ${isNative ? `<button class="btn btn-p btn-block" data-q="full" style="margin-top:12px">${ICON.shield} Tam cihaz taraması</button>` : ''}
   <div class="sec"><h3>${isNative ? 'Öneriler' : 'Neler yapabilirim?'}</h3></div>
-  ${p.tips.map((t, k) => `<button class="tip ${t.k}" data-tip="${k}"><span class="dot">${t.i}</span><div><b>${esc(t.t)}</b><span>${esc(t.s)}</span></div></button>`).join('') || '<div class="tip ok"><span class="dot">✓</span><div><b>Her şey yolunda</b><span>Önerilen tüm korumalar açık.</span></div></div>'}
+  ${p.tips.map((t, k) => `<button class="tip ${t.k}" data-tip="${k}"><span class="dot">${t.i}</span><div class="grow"><b>${esc(t.t)}</b><span>${esc(t.s)}</span></div>${t.btn ? `<span class="tipbtn">${esc(t.btn)}</span>` : ''}</button>`).join('') || '<div class="tip ok"><span class="dot">✓</span><div><b>Her şey yolunda</b><span>Önerilen tüm korumalar açık.</span></div></div>'}
   ${!isNative ? `<div class="card" style="margin-top:14px"><div class="row"><span style="font-size:26px">📱</span><div class="grow"><b>Telefonunun tamamını taramak mı istiyorsun?</b><div class="muted small">iPhone ve tarayıcılar hiçbir uygulamanın cihazı taramasına izin vermez. Android’de AlperKalkan uygulamalarını, dosyalarını ve ayarlarını tarar.</div></div></div><a class="btn btn-g btn-block" style="margin-top:10px;text-decoration:none" href="${CFG.site}" target="_blank" rel="noopener">Android uygulamasını indir</a></div>` : ''}
   <p class="foot">AlperKalkan ${CFG.version} · Yusuf Alper · <a href="${CFG.site}" target="_blank" rel="noopener">yusufalper.com.tr</a></p>`;
 }
@@ -153,7 +223,8 @@ bind.home = () => {
     if (t.go) return go(t.go);
     if (t.act) return runDeviceScan(t.act).then(() => render());
     if (t.tool) return openTool(t.tool);
-    if (t.perm) { const r = await K.requestAllFiles(); S.status = await K.getStatus(); toast(r.granted ? 'Dosya erişimi verildi' : 'İzin verilmedi'); return render(); }
+    if (t.perm) { const ok = await grantAllFiles(); S.status = await K.getStatus(); toast(ok ? 'Dosya erişimi verildi ✓' : 'İzin verilmedi'); return render(); }
+    if (t.url) return window.open(t.url, '_blank');
     if (t.device && S.lastDevice) return showDeviceResult(S.lastDevice);
     if (t.seg) { scanSeg = t.seg; return go('scan'); }
     if (t.ios) return showInstallHelp();
@@ -173,9 +244,8 @@ function segBody() {
   if (scanSeg === 'device') {
     if (!isNative) return `<div class="card glass center" style="padding:24px 18px"><div style="font-size:46px">📵</div><h2 style="margin-top:6px">Cihaz taraması bu sürümde yok</h2><p class="muted">iPhone ve web tarayıcıları, güvenlik gereği hiçbir uygulamanın telefondaki diğer uygulamaları, dosyaları veya ayarları taramasına izin vermez. Bu bir AlperKalkan eksikliği değil, Apple’ın ve tarayıcıların koruma kuralı.</p><p class="muted">Bu yüzden web sürümü <b>sana verdiğin</b> dosyaları, bağlantıları ve QR kodları tarar. Android’de ise uygulama tüm cihazı tarayabilir.</p><div class="grid2" style="margin-top:12px"><button class="btn btn-p" data-s2="file">Dosya tara</button><button class="btn btn-g" data-s2="link">Bağlantı kontrol</button></div></div>`;
     const sysOn = localStorage.getItem('ak_sys') === '1', media = localStorage.getItem('ak_media') === '1';
-    return `<div class="card glass"><div class="row"><span style="font-size:30px">⚡</span><div class="grow"><b>Hızlı tarama</b><div class="muted small">Yüklü uygulamalar (imza + izin analizi + şüpheli APK kodları), İndirilenler, Belgeler, WhatsApp/Telegram/Bluetooth dosyaları. Genelde 1-3 dakika.</div></div></div><button class="btn btn-p btn-block" data-run="quick" style="margin-top:12px">${ICON.radar} Hızlı taramayı başlat</button></div>
-    <div class="card glass"><div class="row"><span style="font-size:30px">🛡</span><div class="grow"><b>Tam tarama</b><div class="muted small">Tüm uygulamaların APK kodu, tüm depolama klasörleri (iç içe her klasör, SD kart dahil) ve ZIP arşivlerinin içi. Dosya sayısına göre 5-20 dakika sürebilir.</div></div></div>
-    <div class="opt"><div><b>Sistem uygulamalarını da tara</b><span>Üretici ve Google uygulamaları dahil (daha uzun sürer).</span></div><button class="sw ${sysOn ? 'on' : ''}" data-tg="ak_sys"></button></div>
+    return `<div class="card glass"><div class="row"><span style="font-size:30px">⚡</span><div class="grow"><b>Hızlı tarama</b><div class="muted small">Yüklü uygulamalar (imza, güven ve izin analizi), sistem ayarları, İndirilenler, Belgeler, WhatsApp/Telegram/Bluetooth dosyaları. Genelde 1 dakikadan kısa.</div></div></div><button class="btn btn-p btn-block" data-run="quick" style="margin-top:12px">${ICON.radar} Hızlı taramayı başlat</button></div>
+    <div class="card glass"><div class="row"><span style="font-size:30px">🛡</span><div class="grow"><b>Tam tarama</b><div class="muted small">Tüm uygulamalar ve sistem bileşenleri, tüm depolama klasörleri (iç içe her klasör, SD kart dahil), APK’lar, belgeler ve ZIP arşivlerinin içi. İlk tarama genelde 1-3 dakika; sonrakiler önbellek sayesinde çok daha hızlı.</div></div></div>
     <div class="opt"><div><b>Büyük medya dosyalarını da özetle</b><span>16 MB üstü video/fotoğrafların da parmak izini al (yavaş).</span></div><button class="sw ${media ? 'on' : ''}" data-tg="ak_media"></button></div>
     <button class="btn btn-g btn-block" data-run="full" style="margin-top:6px">Tam taramayı başlat</button></div>
     ${S.lastDevice ? `<button class="tip" id="lastRes"><span class="dot">📋</span><div><b>Son tarama sonuçları</b><span>${esc(S.lastDevice.rec.title)} · ${ago(S.lastDevice.time)} · ${S.lastDevice.rec.summary.threats} tehdit</span></div></button>` : ''}`;
@@ -201,7 +271,7 @@ bind.scan = () => {
   $$('[data-s]').forEach((b) => b.onclick = () => { stopQr(); scanSeg = b.dataset.s; render(); });
   $$('[data-s2]').forEach((b) => b.onclick = () => { scanSeg = b.dataset.s2; render(); });
   if (scanSeg === 'device' && isNative) {
-    $$('[data-run]').forEach((b) => b.onclick = () => runDeviceScan(b.dataset.run, { includeSystem: localStorage.getItem('ak_sys') === '1', media: localStorage.getItem('ak_media') === '1' }).then(() => render()));
+    $$('[data-run]').forEach((b) => b.onclick = () => runDeviceScan(b.dataset.run, { media: localStorage.getItem('ak_media') === '1' }).then(() => render()));
     $$('[data-tg]').forEach((b) => b.onclick = () => { const k = b.dataset.tg; localStorage.setItem(k, localStorage.getItem(k) === '1' ? '0' : '1'); b.classList.toggle('on'); });
     if ($('#lastRes')) $('#lastRes').onclick = () => showDeviceResult(S.lastDevice);
   }
@@ -328,6 +398,7 @@ async function openTool(k) {
   try {
     switch (k) {
       case 'realtime': return await T.showRealtime();
+      case 'notif': { await K.requestNotifications(); S.status = await K.getStatus(); return render(); }
       case 'schedule': return await T.showSchedule();
       case 'auditor': return await T.showAuditor();
       case 'privacy': return await T.showPrivacy();
@@ -389,7 +460,10 @@ function renderSettings() {
   ${isNative ? `<div class="sec"><h3>İzinler</h3></div><div class="card">
     <div class="opt"><div><b>Tüm dosyalara erişim</b><span>Depolama taraması ve temizleyici için</span></div><button class="btn btn-g btn-sm" data-perm="files">${S.status?.allFiles ? 'Verildi ✓' : 'İzin ver'}</button></div>
     <div class="opt"><div><b>Bildirimler</b><span>Tehdit uyarıları için</span></div><button class="btn btn-g btn-sm" data-perm="notif">${S.status?.notifications ? 'Verildi ✓' : 'İzin ver'}</button></div>
-    <div class="opt"><div><b>Konum</b><span>Sadece Wi-Fi ağ adını görmek için (Android kuralı)</span></div><button class="btn btn-g btn-sm" data-perm="loc">${S.status?.location ? 'Verildi ✓' : 'İzin ver'}</button></div></div>` : ''}
+    <div class="opt"><div><b>Konum</b><span>Sadece Wi-Fi ağ adını görmek için (Android kuralı)</span></div><button class="btn btn-g btn-sm" data-perm="loc">${S.status?.location ? 'Verildi ✓' : 'İzin ver'}</button></div>
+    <div class="opt"><div><b>Kamera</b><span>QR kod taraması için</span></div><button class="btn btn-g btn-sm" data-perm="cam">${S.status?.camera ? 'Verildi ✓' : 'İzin ver'}</button></div>
+    <div class="opt"><div><b>Pil optimizasyonu muafiyeti</b><span>Gerçek zamanlı koruma kesintisiz çalışsın</span></div><button class="btn btn-g btn-sm" data-perm="bat">${S.status?.battery ? 'Verildi ✓' : 'İzin ver'}</button></div>
+    <div class="opt"><div><b>Uygulama özet önbelleği</b><span>Yeniden taramaları hızlandırır; sıfırlarsan bir sonraki tarama tüm APK’ları yeniden özetler</span></div><button class="btn btn-g btn-sm" data-perm="cache">Sıfırla</button></div></div>` : ''}
   <div class="sec"><h3>Gizlilik</h3></div>
   <div class="card"><p class="muted small" style="margin:0">AlperKalkan reklam, takip veya analitik içermez; hesap istemez. Dosyaların, uygulama listen ve tarama sonuçların hiçbir sunucuya gönderilmez. İnternet sadece imza veritabanını güncellemek ve senin açtığın isteğe bağlı VirusTotal sorguları için kullanılır.</p></div>
   <div class="sec"><h3>Hakkında</h3></div>
@@ -403,7 +477,7 @@ bind.settings = () => {
   $('#upd').onclick = async () => { const b = $('#upd'); b.disabled = true; b.textContent = 'Denetleniyor…'; try { await updateDb(false); render(); } catch (e) { toast('Güncelleme alınamadı: ' + e.message); b.disabled = false; b.textContent = 'Güncellemeleri denetle'; } };
   $('#vts').onclick = () => { S.settings.vtKey = $('#vtk').value.trim(); if (!S.settings.vtKey) S.settings.vtAuto = false; saveSettings(); toast(S.settings.vtKey ? 'Anahtar kaydedildi' : 'Anahtar silindi'); };
   $('#vtt').onclick = async () => { const k = $('#vtk').value.trim(); if (!k) return toast('Önce anahtarı yaz'); try { const { vtFile } = await import('./vt.js'); const r = await vtFile('275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f', k); toast(r.found ? `Anahtar çalışıyor ✓ (EICAR: ${r.malicious}/${r.total})` : 'Anahtar çalışıyor ✓'); } catch (e) { toast(e.message, 4500); } };
-  $$('[data-perm]').forEach((b) => b.onclick = async () => { const p = b.dataset.perm; if (p === 'files') await K.requestAllFiles(); if (p === 'notif') await K.requestNotifications(); if (p === 'loc') await K.requestLocation(); S.status = await K.getStatus(); render(); });
+  $$('[data-perm]').forEach((b) => b.onclick = async () => { const p = b.dataset.perm; if (p === 'files') await grantAllFiles(); if (p === 'notif') await K.requestNotifications(); if (p === 'loc') await K.requestLocation(); if (p === 'cam') await K.requestCamera(); if (p === 'bat') { await K.requestBattery(); await waitResume(); } if (p === 'cache') { await K.clearHashCache(); toast('Önbellek sıfırlandı'); } S.status = await K.getStatus(); render(); });
   $('#ency').onclick = () => T.showEncyclopedia();
   $('#reset').onclick = async () => { if (await confirmBox('Verileri sıfırla', 'Geçmiş, ayarlar, yoksayılanlar ve VirusTotal anahtarı silinecek. Karantinadaki dosyalar etkilenmez.', 'Sıfırla', true)) { ['ak_history', 'ak_settings', 'ak_ignore', 'ak_lastScan', 'ak_dev', 'ak_sys', 'ak_media', 'ak_dbcheck'].forEach((k) => localStorage.removeItem(k)); location.reload(); } };
 };

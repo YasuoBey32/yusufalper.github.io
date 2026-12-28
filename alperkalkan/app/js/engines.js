@@ -4,7 +4,7 @@ import { lookupHashes, dbLoaded, lookupDomain } from './db.js';
 import { parseAxml, summarizeManifest } from './axml.js';
 import { dexStrings } from './dex.js';
 import { isOle, readCfb, extractVba } from './ole.js';
-import { evalPerms } from './rules.js';
+import { evalPerms, strongHeuristic } from './rules.js';
 import { checkUrl, extractUrls, combineScore, verdictOf, registrable } from './urlcheck.js';
 
 const fflate = () => globalThis.fflate;
@@ -338,7 +338,16 @@ async function analyzeApk(bytes, entries, rep, add, input) {
       debuggable: man.debuggable, sideloaded: !!input.sideloaded, defaultSms: !!input.defaultSms
     };
     rep.apk.flags = flags;
-    for (const f of evalPerms({ permissions: man.permissions, flags })) add('apk', f.sev, f.title, f.desc, f.fam);
+    // Güven: yüklü güvenilir uygulama (sistem/üretici/mağaza) ise izinler sadece bilgi. Değilse tek başına izin kombinasyonu en fazla 'düşük';
+    // ancak birbirini tamamlayan güçlü göstergeler (banker/SMS çalıcı profili) varsa yüksek.
+    const trusted = !!input.trusted;
+    const heur = trusted ? null : strongHeuristic(man.permissions, flags);
+    rep.meta.heuristic = heur;
+    if (heur) add('apk', 'yüksek', 'Güçlü zararlı yazılım göstergeleri', heur + '. Bu yetenekler birlikte, Türkiye’de yaygın bankacılık truva atlarının ve SMS çalıcıların tipik imzasıdır.', 'banker');
+    for (const f of evalPerms({ permissions: man.permissions, flags })) {
+      const sev = trusted ? 'bilgi' : heur ? f.sev : (f.sev === 'yüksek' || f.sev === 'orta' ? 'düşük' : f.sev);
+      add('apk', sev, f.title, f.desc, f.fam);
+    }
     if (!man.hasLauncher && man.activities > 0) add('apk', 'düşük', 'Uygulama menüsünde simgesi yok', 'Yüklendikten sonra uygulama çekmecesinde görünmeyecek. Klavye, duvar kağıdı veya eklenti uygulamalarında normaldir; diğerlerinde kendini gizleme belirtisidir.');
     if (man.smsReceivers.some((r) => r.prio >= 999)) add('apk', 'orta', 'SMS’leri ilk yakalamak için en yüksek öncelik', 'Gelen SMS’leri diğer uygulamalardan önce yakalamak için en yüksek önceliği ayarlamış. Kod hırsızlığında görülür.', 'smsstealer');
     if (man.targetSdk != null && man.targetSdk < 23) add('apk', 'orta', `Eski Android hedefi (targetSdk ${man.targetSdk})`, 'Uygulama, izinlerin yüklemede sorulmadan topluca verildiği eski Android sürümlerini hedefliyor. Zararlılar izin pencerelerinden kaçmak için bunu kullanır.');
@@ -352,11 +361,12 @@ async function analyzeApk(bytes, entries, rep, add, input) {
   for (const [re, nm] of PACKERS) if (libs.some((l) => re.test(l))) packer.push(nm);
   if (packer.length) {
     const g = packer.every((x) => /Google Pairip|Alibaba/.test(x));
-    add('apkx', g ? 'bilgi' : 'orta', `Kod paketleyici/koruyucu: ${[...new Set(packer)].join(', ')}`, g ? 'Kopyalamaya karşı ticari koruma; meşru uygulamalarda yaygın.' : 'Uygulama kodunu gizleyen bir paketleyici kullanılmış. Meşru uygulamalar da kullanabilir ama zararlıların analizden kaçmak için en sık başvurduğu yoldur.', 'packer');
+    add('apkx', g || input.trusted ? 'bilgi' : 'düşük', `Kod paketleyici/koruyucu: ${[...new Set(packer)].join(', ')}`, g ? 'Kopyalamaya karşı ticari koruma; meşru uygulamalarda yaygın.' : 'Uygulama kodunu gizleyen bir paketleyici kullanılmış. Meşru uygulamalar da kullanabilir ama zararlıların analizden kaçmak için en sık başvurduğu yoldur.', 'packer');
   }
   const embedded = names.filter((n) => /^(assets|res\/raw)\/.*\.(apk|dex|jar|zip|bin|dat)$/i.test(n) && !/\.(dat)$/i.test(n) || /^assets\/.*\.(apk|dex|jar)$/i.test(n));
   const embApk = embedded.filter((n) => /\.(apk|dex|jar)$/i.test(n));
-  if (embApk.length) add('apkx', 'yüksek', 'İçinde gizli uygulama/kod paketi var', `Uygulamanın içinde ayrı APK/DEX dosyaları gömülü: ${embApk.slice(0, 3).join(', ')}. Masum görünüp asıl zararlıyı sonradan yükleyen “dropper” uygulamalarının tipik özelliği.`, 'dropper');
+  const gPackerE = packer.length && !packer.every((x) => /Google Pairip|Alibaba/.test(x));
+  if (embApk.length) add('apkx', !input.trusted && (rep.meta.heuristic || gPackerE) ? 'yüksek' : 'bilgi', 'İçinde gömülü APK/DEX paketi var', `Uygulamanın içinde ayrı APK/DEX dosyaları gömülü: ${embApk.slice(0, 3).join(', ')}. Eklenti, oyun motoru veya SDK’larda yaygındır; tek başına zararlı göstergesi değildir. Başka güçlü göstergelerle birlikteyse “dropper” davranışı olabilir.`, 'dropper');
   if (dexNames.length > 8) add('apkx', 'bilgi', `${dexNames.length} DEX dosyası`, 'Çok büyük bir uygulama (multidex).');
   // İmza: debug sertifikası
   const tail = ascii(bytes.subarray(Math.max(0, bytes.length - 2 * 1024 * 1024)));
@@ -392,6 +402,7 @@ async function analyzeApk(bytes, entries, rep, add, input) {
   if (H('screencap') && H('accctl') && H('ws')) add('apkx', 'yüksek', 'Uzaktan kontrol (RAT) yetenekleri', 'Ekran kaydı, otomatik dokunma ve sürekli uzak bağlantı bir arada. Cihazın uzaktan yönetilmesine imkan veren RAT zararlılarına benziyor.', 'rat');
   if (H('admin') && H('crypto') && man && man.deviceAdmin.length) add('apkx', 'yüksek', 'Kilitleme + şifreleme', 'Cihazı kilitleme/silme ve şifreleme kodları birlikte. Fidye yazılımı davranışı.', 'ransomware');
   if (hits.size) add('apkx', 'bilgi', 'Kodda bulunan yetenekler', [...hits.values()].join(' · '));
+  if (input.trusted) for (const f of rep.findings) if ((f.motor === 'apk' || f.motor === 'apkx') && f.sev !== 'kritik') f.sev = 'bilgi';
 }
 
 function analyzeDex(bytes, add, rep) {

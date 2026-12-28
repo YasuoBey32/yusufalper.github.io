@@ -9,6 +9,7 @@ import { vtFile, vtUpload, guiLink } from './vt.js';
 import { K, isNative, readNativeFile, on } from './native.js';
 import { evalPerms, permCategories, rules, permInfo } from './rules.js';
 import { CFG } from './config.js';
+import { appClass, appRisk, isThreatApp, isTrusted, TRUST_LABEL, clsLabel } from './appclass.js';
 
 // ======================= Tam ekran tarayıcı =======================
 export function scanner({ title, sub, stages = [] }) {
@@ -17,7 +18,7 @@ export function scanner({ title, sub, stages = [] }) {
   <div class="radar"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="cross"></div><div class="sweep"></div><div class="shield"><img src="icons/emblem.png" alt=""></div><div id="blips"></div></div>
   <div class="counters"><div class="counter"><b id="c1">0</b><small id="c1l">Uygulama</small></div><div class="counter"><b id="c2">0</b><small id="c2l">Dosya</small></div><div class="counter bad"><b id="c3">0</b><small>Tehdit</small></div><div class="counter"><b id="c4">0:00</b><small>Süre</small></div></div>
   <div class="progress indet" id="scProg"><b></b></div><div class="cur" id="scCur"></div>
-  <div class="stages">${stages.map((s, i) => `<div class="stage" data-st="${i}"><i></i><span>${esc(s)}</span></div>`).join('')}</div>
+  <div class="stages">${stages.map((s, i) => `<div class="stage" data-st="${i}"><i>${i + 1}</i><span>${esc(s)}</span><em class="sm" data-sm="${i}"></em></div>`).join('')}</div>
   <div class="livefeed" id="scFeed"></div>
   <button class="btn btn-g" id="scCancel" style="margin-top:18px">Taramayı durdur</button>`;
   el.hidden = false; document.body.style.overflow = 'hidden';
@@ -35,6 +36,7 @@ export function scanner({ title, sub, stages = [] }) {
       if (o.cur != null) $('#scCur').textContent = o.cur; if (o.sub != null) $('#scSub').textContent = o.sub;
       if (o.pct === null) $('#scProg').classList.add('indet'); else if (o.pct != null) { $('#scProg').classList.remove('indet'); $('#scProg b').style.width = Math.round(o.pct * 100) + '%'; }
     },
+    meta(i, t) { const m = el.querySelector(`[data-sm="${i}"]`); if (m) m.textContent = t; },
     blip(bad) {
       if (el.hidden || !$('#blips')) return;
       const now = Date.now(); if (!bad && now - lastBlip < 260) return; lastBlip = now;
@@ -206,10 +208,11 @@ export async function loadIcons(pkgs) {
 }
 export function icon(pkg) { return iconCache[pkg] || null; }
 
-export function appScore(a) { return Math.max(a.score || 0, a.deep?.score || 0); }
+export function appScore(a) { return appRisk(a); }
 export function appFindings(a) {
   const seen = new Set(); const out = [];
-  for (const f of [...(a.findings || []), ...((a.deep && a.deep.findings) || [])]) { if (seen.has(f.title)) continue; seen.add(f.title); out.push(f); }
+  const src = [...(a.findings || []), ...((a.deep && a.deep.findings) || []).filter((f) => f.sev !== 'bilgi' || isTrusted(a)), ...(a.privacy || [])];
+  for (const f of src) { if (seen.has(f.title)) continue; seen.add(f.title); out.push(f); }
   const R = { kritik: 4, yüksek: 3, orta: 2, düşük: 1, bilgi: 0 };
   return out.sort((x, y) => R[y.sev] - R[x.sev]);
 }
@@ -220,13 +223,15 @@ export async function showApp(a, opts = {}) {
   const cats = {}; const R = rules();
   for (const p of a.permissions || []) { const inf = permInfo(p); if (!inf) continue; (cats[inf.cat] = cats[inf.cat] || []).push({ p, inf, g: (a.granted || []).includes(p) }); }
   const inst = a.installer ? ({ 'com.android.vending': 'Google Play Store', 'com.sec.android.app.samsungapps': 'Galaxy Store', 'com.huawei.appmarket': 'Huawei AppGallery', 'com.xiaomi.market': 'Xiaomi GetApps' }[a.installer] || a.installer) : (a.system ? 'Sistem' : 'Bilinmiyor (dışarıdan yüklenmiş)');
+  const cls = appClass(a);
   const ignKey = 'app:' + a.pkg + ':' + (a.sha256 || a.versionCode);
   const b = openSheet(`${sheetHead(a.label, esc(a.pkg))}
-  <div class="card glass ${vkey(sc) === 'danger' ? 'bg-danger' : vkey(sc) === 'warn' ? 'bg-warn' : ''}"><div class="rhead">${ring(sc)}<div class="grow"><div class="row"><span class="ico" style="width:40px;height:40px;border-radius:12px;overflow:hidden;background:var(--card2)">${icon(a.pkg) ? `<img src="${icon(a.pkg)}" width="40" height="40">` : ''}</span><div class="verdict v-${vkey(sc)}">${vlabel(sc)}</div></div>
-  <div class="muted small" style="margin-top:6px">Sürüm ${esc(a.versionName)} · ${fmt(a.apkSize || 0)}<br>Kaynak: ${esc(inst)}${a.sideloaded ? ' ⚠' : ''}<br>Yüklenme: ${a.firstInstall ? new Date(a.firstInstall).toLocaleDateString('tr-TR') : '-'}</div></div></div></div>
+  <div class="card glass ${cls === 'threat' ? 'bg-danger' : cls === 'review' ? 'bg-warn' : 'bg-ok'}"><div class="rhead">${cls === 'threat' || cls === 'review' ? ring(sc) : ring(100, 104, 9, 'var(--mint)', 'güvenli')}<div class="grow"><div class="row"><span class="ico" style="width:40px;height:40px;border-radius:12px;overflow:hidden;background:var(--card2)">${icon(a.pkg) ? `<img src="${icon(a.pkg)}" width="40" height="40">` : ''}</span><div class="verdict v-${cls === 'threat' ? 'danger' : cls === 'review' ? 'warn' : 'ok'}">${cls === 'threat' ? 'Tehdit' : cls === 'review' ? 'İncelenmeli' : 'Güvenli'}</div></div>
+  <div class="muted small" style="margin-top:6px">Sürüm ${esc(a.versionName)} · ${fmt(a.apkSize || 0)}<br>Kaynak: ${esc(inst)}${a.sideloaded ? ' ⚠' : ''}<br><span class="trustchip tc-${esc(a.trust || 'none')}">${isTrusted(a) ? '✓ ' : ''}${esc(a.trustLabel || TRUST_LABEL[a.trust] || '')}</span><br>Yüklenme: ${a.firstInstall ? new Date(a.firstInstall).toLocaleDateString('tr-TR') : '-'}</div></div></div></div>
   ${a.dbMatch ? '<div class="notice warn" style="margin-top:10px">Bu uygulamanın APK dosyası bilinen zararlı yazılım veritabanında kayıtlı.</div>' : ''}
   <div class="row wrap" style="gap:6px;margin-top:10px">${a.accessibilityEnabled ? '<span class="chip" style="color:#ff8692">Erişilebilirlik AÇIK</span>' : ''}${a.adminActive ? '<span class="chip" style="color:#ffc65a">Cihaz yöneticisi</span>' : ''}${a.notifListenerEnabled ? '<span class="chip" style="color:#ffc65a">Bildirim okuyor</span>' : ''}${a.canInstallUnknown ? '<span class="chip" style="color:#ffc65a">APK yükleyebilir</span>' : ''}${!a.hasLauncher && !a.system ? '<span class="chip">Simgesi gizli</span>' : ''}${a.system ? '<span class="chip">Sistem</span>' : ''}${a.debuggable ? '<span class="chip">debuggable</span>' : ''}</div>
-  <div class="sec"><h3>Bulgular</h3></div>${fs.length ? fs.map(findHtml).join('') : '<div class="find"><b>Sorun bulunmadı</b><p>İzin kombinasyonları ve imza kontrolü temiz.</p></div>'}
+  ${cls === 'privacy' ? '<div class="notice" style="margin-top:10px">Bu uygulama güvenilir bir kaynaktan geliyor; tehdit değil. Aşağıdakiler sadece hassas verilere erişimi hakkında bilgi.</div>' : ''}
+  <div class="sec"><h3>${cls === 'privacy' ? 'Gizlilik · riskli izinler' : 'Bulgular'}</h3><span class="muted small">${clsLabel(cls)}</span></div>${fs.length ? fs.map(findHtml).join('') : '<div class="find"><b>Sorun bulunmadı</b><p>İmza kontrolü ve izin analizi temiz.</p></div>'}
   ${a.deep ? `<p class="tiny dim" style="margin:8px 2px">APK kodu derinlemesine analiz edildi: ${a.deep.detected}/${a.deep.applicable} motor.</p>` : ''}
   <div class="sec"><h3>İzinler</h3><span class="muted small">${(a.granted || []).length} verilmiş / ${(a.permissions || []).length}</span></div>
   <div class="card">${Object.keys(cats).length ? Object.entries(cats).map(([c, l]) => `<div class="perm"><i class="${l.some((x) => x.g) ? 'g' : ''}">${l.some((x) => x.g) ? 'VERİLDİ' : 'İSTİYOR'}</i><div><b>${esc(R.categories[c] || c)}</b><div class="muted small">${esc(l[0].inf.tr)}</div></div></div>`).join('') : '<p class="muted small" style="margin:0">Hassas izin yok.</p>'}</div>
@@ -263,120 +268,187 @@ export async function showApp(a, opts = {}) {
 
 export async function deepApk(a) {
   const bytes = await readNativeFile(a.sourceDir);
-  const rep = await analyzeFile({ name: (a.label || a.pkg) + '.apk', path: a.sourceDir, bytes, hashes: a.sha256 ? { sha256: a.sha256, md5: a.md5, sha1: a.sha1 } : undefined, sideloaded: a.sideloaded, defaultSms: a.defaultSms });
+  const rep = await analyzeFile({ name: (a.label || a.pkg) + '.apk', path: a.sourceDir, bytes, hashes: a.sha256 ? { sha256: a.sha256, md5: a.md5, sha1: a.sha1 } : undefined, sideloaded: a.sideloaded, defaultSms: a.defaultSms, trusted: isTrusted(a) || a.trust === 'store' });
   rep.source = 'app'; rep.pkg = a.pkg;
   return rep;
 }
 
 // ======================= Cihaz taraması =======================
+// Depolama izni: ayar sayfasını aç, uygulamaya geri dönülünce (resume) yeniden kontrol et.
+export function waitResume(timeout = 120000) {
+  return new Promise((res) => {
+    let done = false; const fin = () => { if (done) return; done = true; document.removeEventListener('visibilitychange', h); res(); };
+    const h = () => { if (document.visibilityState === 'visible') setTimeout(fin, 450); };
+    document.addEventListener('visibilitychange', h); setTimeout(fin, timeout);
+  });
+}
+export async function grantAllFiles() {
+  let st = await K.getStatus(); if (st.allFiles) return true;
+  const r = await (K.openAllFilesSettings ? K.openAllFilesSettings() : K.requestAllFiles());
+  if (r && r.granted) return true;
+  await waitResume();
+  st = await K.getStatus(); S.status = st;
+  return !!st.allFiles;
+}
 export async function ensureStorage() {
-  const st = await K.getStatus();
+  const st = await K.getStatus(); S.status = st;
   if (st.allFiles) return true;
   return new Promise((res) => {
-    const b = openSheet(`${sheetHead('Dosya erişimi gerekiyor')}<p class="muted">Depolamadaki tüm klasörleri (İndirilenler, WhatsApp belgeleri, arşivler…) tarayabilmem için Android’in <b>“Tüm dosyalara erişim”</b> iznine ihtiyacım var. Açılan ekranda <b>AlperKalkan</b>’ı bulup izni aç, sonra geri dön.</p><div class="notice" style="margin-top:10px">Dosyaların hiçbir yere gönderilmez; tarama tamamen telefonunda yapılır.</div><div class="list" style="margin-top:14px"><button class="btn btn-p btn-block" id="grant">İzni ver</button><button class="btn btn-g btn-block" id="appsOnly">Sadece uygulamaları tara</button></div>`, () => res(false));
-    $('#grant', b).onclick = async () => { const r = await K.requestAllFiles(); closeSheet(); res(r.granted ? true : false); if (!r.granted) toast('İzin verilmedi; sadece uygulamalar taranacak'); };
-    $('#appsOnly', b).onclick = () => { closeSheet(); res(false); };
+    let settled = false; const done = (v) => { if (settled) return; settled = true; res(v); };
+    const b = openSheet(`${sheetHead('Depolama taraması için izin gerekli')}
+    <div class="permhero"><span class="pi">📁</span><div><b>Tüm dosyalara erişim</b><span>İndirilenler, WhatsApp/Telegram belgeleri, arşivler ve SD kart</span></div></div>
+    <p class="muted">Tam taramada telefonundaki <b>bütün dosyaları</b> imza veritabanıyla karşılaştırıp şüpheli APK, belge ve arşivleri derin analiz ederim. Android bunun için <b>“Tüm dosyalara erişim”</b> iznini istiyor.</p>
+    <ol class="steps"><li><b>Ayarları aç</b>’a dokun.</li><li>Açılan ekranda <b>AlperKalkan</b> için <b>“Tüm dosyalara erişime izin ver”</b> anahtarını aç.</li><li>Geri tuşuyla uygulamaya dön; izin otomatik kontrol edilir.</li></ol>
+    <div class="notice" style="margin-top:10px">🔒 Dosyaların hiçbir yere gönderilmez; tarama tamamen telefonunda yapılır.</div>
+    <div class="list" style="margin-top:14px"><button class="btn btn-p btn-block" id="grant">Ayarları aç</button><button class="btn btn-g btn-block" id="recheck">İzni verdim, kontrol et</button><button class="btn btn-g btn-block" id="appsOnly">Depolama olmadan devam et</button></div>`, () => done(false));
+    $('#grant', b).onclick = async () => { const ok = await grantAllFiles(); if (ok) { toast('Dosya erişimi verildi ✓'); closeSheet(); done(true); } else toast('İzin hâlâ kapalı. Anahtarı açıp geri dön.', 3500); };
+    $('#recheck', b).onclick = async () => { const s2 = await K.getStatus(); S.status = s2; if (s2.allFiles) { toast('Dosya erişimi verildi ✓'); closeSheet(); done(true); } else toast('İzin henüz verilmemiş', 2500); };
+    $('#appsOnly', b).onclick = () => { closeSheet(); done(false); };
   });
 }
 
-export async function runDeviceScan(mode = 'quick', { includeSystem = false, media = false } = {}) {
+function fmtDur(ms) { const s = Math.round(ms / 1000); return s < 60 ? s + ' sn' : Math.floor(s / 60) + ' dk ' + (s % 60) + ' sn'; }
+
+export async function runDeviceScan(mode = 'quick', { media = false } = {}) {
   const full = mode === 'full';
-  let storage = await ensureStorage();
-  const sc = scanner({ title: full ? 'Tam cihaz taraması' : 'Hızlı tarama', sub: full ? 'Tüm uygulamalar, tüm depolama ve arşivler taranıyor.' : 'Uygulamalar, İndirilenler ve mesajlaşma klasörleri taranıyor.', stages: ['Yüklü uygulamalar (imza + izinler)', 'Uygulama kodlarının derin analizi', storage ? (full ? 'Tüm depolama (özet + imza)' : 'İndirilenler ve mesaj klasörleri') : 'Depolama (izin verilmedi)', 'Şüpheli dosyaların derin analizi'] });
+  const storage = await ensureStorage();
+  const sc = scanner({
+    title: full ? 'Tam cihaz taraması' : 'Hızlı tarama',
+    sub: full ? 'Uygulamalar, sistem bileşenleri, tüm depolama ve arşivlerin içi taranıyor.' : 'Uygulamalar, sistem ayarları, İndirilenler ve mesajlaşma klasörleri taranıyor.',
+    stages: ['Yüklü uygulamalar · imza, güven ve izin analizi', 'Sistem bileşenleri ve cihaz güvenliği', storage ? (full ? 'Depolama dosyaları · tüm klasörler, SD kart' : 'Depolama · İndirilenler ve mesaj klasörleri') : 'Depolama (dosya erişimi verilmedi)', 'Arşivler, APK’lar ve belgelerin derin analizi']
+  });
   let stopped = false; sc.onCancel(() => { stopped = true; K.cancel(); });
-  const t0 = Date.now(); let threats = 0;
-  // 1) uygulamalar
-  sc.stage(0, 'run'); sc.set({ l1: 'Uygulama', l2: 'Dosya', pct: 0 });
-  const l1 = on('appProgress', (e) => { sc.set({ c1: e.done, pct: e.done / e.total * 0.35, cur: e.label }); sc.blip(); });
-  let apps = [];
-  try { apps = (await K.listApps({ includeSystem: full ? includeSystem : false, hash: true })).apps; } catch (e) { toast('Uygulamalar okunamadı: ' + e.message); }
+  const t0 = Date.now(); let threats = 0; const steps = [];
+  const stageT = () => { const t = Date.now(); return () => Date.now() - t; };
+  // 1) kullanıcı uygulamaları
+  let el = stageT();
+  sc.stage(0, 'run'); sc.set({ l1: 'Uygulama', l2: 'Dosya', pct: 0, sub: 'Uygulama listesi ve imza sertifikaları okunuyor…' });
+  const l1 = on('appProgress', (e) => { sc.set({ c1: e.done, c3: threats + (e.threats || 0), pct: e.done / e.total * 0.3, cur: e.label + ' · ' + e.pkg, sub: `${e.done}/${e.total} uygulama · ${e.hashed || 0} özet alındı · ${e.cached || 0} önbellekten` }); sc.meta(0, `${e.done}/${e.total}`); sc.blip(e.threats > threats); });
+  let apps = [], appMeta = {};
+  try { const r = await K.listApps({ includeSystem: false, hash: true, threads: 4 }); apps = r.apps; appMeta = r; } catch (e) { toast('Uygulamalar okunamadı: ' + e.message); }
   l1.remove();
-  for (const a of apps) { if (appScore(a) >= 40 && !isIgnored('app:' + a.pkg + ':' + (a.sha256 || a.versionCode))) { threats++; sc.blip(true); } }
-  sc.set({ c1: apps.length, c3: threats }); sc.stage(0, 'done');
-  // 2) derin APK analizi
+  // mağaza dışı ve güvenilmeyen uygulamaların APK kodunu derin analiz et
+  const deepList = apps.filter((a) => !isTrusted(a) && a.sideloaded && (a.apkSize || 0) <= 120 * 1024 * 1024);
+  for (let i = 0; i < deepList.length && !stopped; i++) {
+    const a = deepList[i]; sc.set({ cur: 'APK kodu: ' + a.label, sub: `Mağaza dışı uygulamaların kodu inceleniyor (${i + 1}/${deepList.length})`, pct: 0.3 + 0.08 * (i / deepList.length) });
+    try { a.deep = await deepApk(a); } catch (e) { /* okunamadı */ }
+    sc.blip(); await tick();
+  }
+  for (const a of apps) if (isThreatApp(a) && !isIgnored('app:' + a.pkg + ':' + (a.sha256 || a.versionCode))) { threats++; sc.feed(itemHtml({ icon: '⚠️', t: a.label, s: appFindings(a)[0]?.title || '', score: appRisk(a) })); }
+  sc.set({ c1: apps.length, c3: threats }); sc.meta(0, `${apps.length} · ${fmtDur(el())}`); sc.stage(0, 'done');
+  steps.push({ t: 'Yüklü uygulamalar', d: `${apps.length} uygulama · ${appMeta.hashed || 0} APK özeti alındı, ${appMeta.cached || 0} önbellekten · ${deepList.length} mağaza dışı uygulamanın kodu incelendi`, ms: el() });
+  // 2) sistem
+  let sys = [], dev = null; el = stageT();
   if (!stopped) {
-    sc.stage(1, 'run');
-    const deepList = apps.filter((a) => !a.system && (a.apkSize || 0) <= (full ? 150 : 100) * 1024 * 1024 && (full || a.sideloaded || a.score >= 15 || a.dbMatch));
-    for (let i = 0; i < deepList.length && !stopped; i++) {
-      const a = deepList[i]; sc.set({ cur: 'APK kodu: ' + a.label, pct: 0.35 + 0.2 * (i / Math.max(1, deepList.length)) });
-      try { const before = appScore(a); a.deep = await deepApk(a); const after = appScore(a); if (after >= 40 && before < 40) { threats++; sc.blip(true); sc.set({ c3: threats }); } else sc.blip(); if (after >= 40) sc.feed(itemHtml({ icon: '⚠️', t: a.label, s: appFindings(a)[0]?.title || '', score: after })); } catch (e) { /* okunamadı */ }
-      await tick();
-    }
-    sc.stage(1, 'done');
+    sc.stage(1, 'run'); sc.set({ sub: 'Ön yüklü sistem uygulamaları ve platform imzaları doğrulanıyor…', cur: 'Sistem bileşenleri' });
+    const l2 = on('appProgress', (e) => { sc.set({ cur: e.label + ' · ' + e.pkg, pct: 0.38 + 0.1 * e.done / e.total }); sc.meta(1, `${e.done}/${e.total}`); sc.blip(); });
+    try { sys = (await K.listApps({ onlySystem: true, hash: false, threads: 4 })).apps; } catch (e) { /* */ }
+    l2.remove();
+    sc.set({ cur: 'Ekran kilidi, root, hata ayıklama, güvenlik yaması…' });
+    try { dev = await K.deviceSecurity(); localStorage.setItem('ak_dev', JSON.stringify({ t: Date.now(), bad: dev.bad, warn: dev.warn, score: dev.score, lock: (dev.items.find((x) => x.id === 'lock') || {}).status })); } catch (e) { /* */ }
+    sc.set({ c1: apps.length + sys.length }); sc.meta(1, `${sys.length} · ${fmtDur(el())}`); sc.stage(1, 'done');
+    steps.push({ t: 'Sistem bileşenleri ve cihaz güvenliği', d: `${sys.length} ön yüklü bileşen doğrulandı (hiçbiri tehdit sayılmaz)${dev ? ` · ${dev.items.length} cihaz kontrolü: ${dev.bad} kritik, ${dev.warn} uyarı` : ''}`, ms: el() });
   }
   // 3) depolama
-  let walk = null; const fileReps = [];
+  let walk = null; const fileReps = []; el = stageT();
   if (!stopped && storage) {
-    sc.stage(2, 'run'); sc.set({ pct: null, cur: 'Klasörler taranıyor…' });
-    const l2 = on('storageProgress', (e) => { sc.set({ c2: e.files, cur: e.current, sub: `${fmt(e.bytes)} incelendi · ${num(e.candidates)} dosya derin analize ayrıldı` }); sc.blip(); if (e.hits > 0) sc.set({ c3: threats + e.hits }); });
+    sc.stage(2, 'run'); sc.set({ pct: null, cur: 'Klasörler taranıyor…', sub: 'Her dosyanın parmak izi imza veritabanıyla karşılaştırılıyor' });
+    const l3 = on('storageProgress', (e) => { sc.set({ c2: e.files, cur: e.current, sub: `${fmt(e.bytes)} incelendi · ${num(e.candidates)} dosya derin analize ayrıldı` }); sc.meta(2, num(e.files)); sc.blip(e.hits > 0); if (e.hits > 0) sc.set({ c3: threats + e.hits }); });
     try { walk = await K.scanStorage({ mode: full ? 'full' : 'quick', deep: media }); } catch (e) { toast('Depolama taranamadı: ' + e.message); }
-    l2.remove(); sc.stage(2, 'done');
-  }
-  // 4) aday dosyaların derin analizi
+    l3.remove(); sc.meta(2, `${num(walk?.files || 0)} · ${fmtDur(el())}`); sc.stage(2, 'done');
+    if (walk) steps.push({ t: 'Depolama dosyaları', d: `${num(walk.files)} dosya · ${num(walk.dirs || 0)} klasör · ${fmt(walk.bytes)} · ${(walk.hits || []).length} imza eşleşmesi`, ms: el() });
+  } else if (!storage) { sc.stage(2, 'done'); steps.push({ t: 'Depolama dosyaları', d: 'Dosya erişim izni verilmediği için atlandı', ms: 0, skip: true }); }
+  // 4) arşiv / derin analiz
+  el = stageT(); let deepN = 0, archives = 0, inner = 0;
   if (!stopped && walk) {
     sc.stage(3, 'run');
     const list = [...(walk.hits || []).map((h) => Object.assign(h, { hit: true })), ...(walk.candidates || [])];
     for (let i = 0; i < list.length && !stopped; i++) {
-      const f = list[i]; sc.set({ cur: f.path, pct: 0.6 + 0.4 * (i / Math.max(1, list.length)) });
+      const f = list[i]; sc.set({ cur: f.path, pct: 0.55 + 0.45 * (i / Math.max(1, list.length)), sub: `${i + 1}/${list.length} dosya · ${archives} arşiv açıldı · ${inner} iç dosya` }); sc.meta(3, `${i + 1}/${list.length}`);
       let rep;
       try {
         const bytes = f.size <= CFG.maxDeepBytes ? await readNativeFile(f.path) : null;
-        if (bytes) rep = await analyzeFile({ name: f.name, path: f.path, bytes, size: f.size, hashes: f.sha256 ? { sha256: f.sha256, md5: f.md5, sha1: f.sha1 } : undefined });
+        if (bytes) rep = await analyzeFile({ name: f.name, path: f.path, bytes, size: f.size, hashes: f.sha256 ? { sha256: f.sha256, md5: f.md5, sha1: f.sha1 } : undefined, onChild: () => { inner++; } });
       } catch (e) { /* */ }
       if (!rep && f.hit) rep = finalize({ name: f.name, path: f.path, size: f.size, hashes: { sha256: f.sha256, md5: f.md5, sha1: f.sha1 }, type: { label: 'Dosya' }, findings: [{ motor: 'sig', sev: 'kritik', title: 'Bilinen zararlı yazılım (imza eşleşmesi)', desc: 'Dosyanın özeti bilinen zararlı yazılım veritabanında kayıtlı.', fam: 'known' }], children: [], urls: [], meta: {} }, new Set(['sig']), performance.now());
       if (!rep) continue;
+      deepN++; if (rep.children && rep.children.length) archives++;
       rep.source = 'device';
       if (rep.score >= 15) fileReps.push(rep);
       if (rep.score >= 40 && !isIgnored('file:' + rep.hashes?.sha256)) { threats++; sc.blip(true); sc.set({ c3: threats }); sc.feed(itemHtml({ icon: '⚠️', t: f.name, s: rep.findings[0]?.title || '', score: rep.score })); } else sc.blip();
       if (i % 3 === 0) await tick();
     }
-    sc.stage(3, 'done');
-  }
+    sc.meta(3, `${deepN} · ${fmtDur(el())}`); sc.stage(3, 'done');
+    steps.push({ t: 'Arşivler ve derin analiz', d: `${deepN} dosya 13 motorla incelendi · ${archives} arşivin içi açıldı (${inner} iç dosya)`, ms: el() });
+  } else sc.stage(3, 'done');
   sc.set({ pct: 1 });
   await new Promise((r) => setTimeout(r, 500));
   sc.close();
-  const res = { mode, time: Date.now(), duration: Date.now() - t0, apps, walk, fileReps, storage, stopped, includeSystem };
+  const res = { mode, time: Date.now(), duration: Date.now() - t0, apps, sys, dev, walk, fileReps, storage, stopped, steps, appMeta };
   S.lastDevice = res;
   const rec = deviceRecord(res);
   addHistory(rec); res.rec = rec;
   localStorage.setItem('ak_lastScan', String(Date.now()));
+  localStorage.setItem('ak_lastThreats', String(rec.summary.threats));
   showDeviceResult(res);
   return res;
 }
 
+function threatLists(res) {
+  const ign = (a) => isIgnored('app:' + a.pkg + ':' + (a.sha256 || a.versionCode));
+  const threatsA = res.apps.filter((a) => isThreatApp(a) && !ign(a)).sort((a, b) => appRisk(b) - appRisk(a));
+  const reviewA = res.apps.filter((a) => appClass(a) === 'review' && !ign(a)).sort((a, b) => appRisk(b) - appRisk(a));
+  const privacyA = res.apps.filter((a) => appClass(a) === 'privacy').sort((a, b) => (b.permRisk || 0) - (a.permRisk || 0));
+  const threatsF = res.fileReps.filter((r) => r.score >= 40 && !isIgnored('file:' + r.hashes?.sha256)).sort((a, b) => b.score - a.score);
+  const lowF = res.fileReps.filter((r) => r.score >= 15 && r.score < 40);
+  return { threatsA, reviewA, privacyA, threatsF, lowF };
+}
+
 function deviceRecord(res) {
-  const riskyApps = res.apps.filter((a) => appScore(a) >= 15).sort((a, b) => appScore(b) - appScore(a));
-  const threatsA = res.apps.filter((a) => appScore(a) >= 40 && !isIgnored('app:' + a.pkg + ':' + (a.sha256 || a.versionCode)));
-  const threatsF = res.fileReps.filter((r) => r.score >= 40 && !isIgnored('file:' + r.hashes?.sha256));
-  const score = combineScore([...threatsA, ...threatsF].map((x) => ({ sev: (x.score ?? appScore(x)) >= 70 ? 'kritik' : 'yüksek' })));
+  const L = threatLists(res);
+  const score = combineScore([...L.threatsA.map((a) => ({ sev: appRisk(a) >= 90 ? 'kritik' : 'yüksek' })), ...L.threatsF.map((x) => ({ sev: x.score >= 70 ? 'kritik' : 'yüksek' }))]);
+  const trustCount = {}; for (const a of [...res.apps, ...(res.sys || [])]) trustCount[a.trust || 'none'] = (trustCount[a.trust || 'none'] || 0) + 1;
   return {
     kind: 'device', title: res.mode === 'full' ? 'Tam cihaz taraması' : 'Hızlı tarama', time: res.time, score, verdict: verdictOf(score), db: dbLabel(),
-    summary: { apps: res.apps.length, files: res.walk?.files || 0, threats: threatsA.length + threatsF.length, suspicious: riskyApps.filter((a) => appScore(a) < 40).length + res.fileReps.filter((r) => r.score < 40).length, duration: res.duration, stopped: res.stopped },
-    apps: riskyApps.slice(0, 80).map((a) => ({ pkg: a.pkg, label: a.label, score: appScore(a), sideloaded: a.sideloaded, findings: appFindings(a).map((f) => ({ sev: f.sev, title: f.title, desc: f.desc, fam: f.fam })) })),
+    summary: { apps: res.apps.length, system: (res.sys || []).length, files: res.walk?.files || 0, bytes: res.walk?.bytes || 0, threats: L.threatsA.length + L.threatsF.length, suspicious: L.reviewA.length + L.lowF.length, privacy: L.privacyA.length, duration: res.duration, stopped: res.stopped, storage: res.storage, trust: trustCount, devBad: res.dev?.bad || 0, devWarn: res.dev?.warn || 0 },
+    steps: res.steps || [],
+    apps: [...L.threatsA, ...L.reviewA].slice(0, 80).map((a) => ({ pkg: a.pkg, label: a.label, score: appRisk(a), cls: appClass(a), trust: a.trustLabel, sideloaded: a.sideloaded, findings: appFindings(a).map((f) => ({ sev: f.sev, title: f.title, desc: f.desc, fam: f.fam })) })),
+    privacy: L.privacyA.slice(0, 80).map((a) => ({ pkg: a.pkg, label: a.label, trust: a.trustLabel, reasons: (a.privacy || []).map((f) => f.title) })),
     files: res.fileReps.sort((a, b) => b.score - a.score).slice(0, 80).map(compact)
   };
 }
 
 export async function showDeviceResult(res) {
   const rec = res.rec || deviceRecord(res);
-  const threatsA = res.apps.filter((a) => appScore(a) >= 40 && !isIgnored('app:' + a.pkg + ':' + (a.sha256 || a.versionCode))).sort((a, b) => appScore(b) - appScore(a));
-  const threatsF = res.fileReps.filter((r) => r.score >= 40 && !isIgnored('file:' + r.hashes?.sha256)).sort((a, b) => b.score - a.score);
-  const lowA = res.apps.filter((a) => appScore(a) >= 15 && appScore(a) < 40).sort((a, b) => appScore(b) - appScore(a));
-  const lowF = res.fileReps.filter((r) => r.score >= 15 && r.score < 40);
-  await loadIcons([...threatsA, ...lowA].map((a) => a.pkg));
-  const n = threatsA.length + threatsF.length;
+  const { threatsA, reviewA, privacyA, threatsF, lowF } = threatLists(res);
+  await loadIcons([...threatsA, ...reviewA, ...privacyA.slice(0, 40)].map((a) => a.pkg));
+  const n = threatsA.length + threatsF.length, sm = rec.summary;
+  const tc = sm.trust || {};
+  const devItems = (res.dev?.items || []).filter((x) => x.status === 'bad' || x.status === 'warn');
   const b = openSheet(`${sheetHead(rec.title, dt(rec.time) + (res.stopped ? ' · yarıda durduruldu' : ''))}
-  <div class="card glass ${n ? 'bg-danger' : 'bg-ok'}"><div class="rhead">${ring(n ? rec.score : 100, 104, 9, n ? 'var(--red)' : 'var(--mint)', n ? 'risk' : 'güvenli')}<div class="grow"><div class="verdict ${n ? 'v-danger' : 'v-ok'}">${n ? n + ' tehdit bulundu' : 'Tehdit bulunamadı'}</div><div class="muted small" style="margin-top:6px">${num(res.apps.length)} uygulama · ${num(res.walk?.files || 0)} dosya · ${fmt(res.walk?.bytes || 0)}<br>${Math.round(res.duration / 1000)} sn · ${esc(dbLabel())}</div></div></div></div>
-  ${!res.storage ? '<div class="notice warn" style="margin-top:10px">Dosya erişim izni verilmediği için depolama taranmadı.</div>' : ''}
-  ${res.walk?.skippedHash ? `<p class="tiny dim" style="margin:8px 2px">${num(res.walk.skippedHash)} büyük medya dosyasının sadece türü kontrol edildi (Ayarlar’dan “medyayı da özetle” seçilebilir).</p>` : ''}
-  ${n ? `<div class="sec"><h3>Tehditler</h3><span class="muted small">Dokun ve işlem yap</span></div><div class="list">${threatsA.map((a) => itemHtml({ img: icon(a.pkg), icon: '📱', t: a.label, s: appFindings(a)[0]?.title || '', score: appScore(a), attrs: `data-app="${esc(a.pkg)}"` })).join('')}${threatsF.map((r, i) => itemHtml({ icon: '⚠️', t: r.name, s: r.findings[0]?.title || r.path, score: r.score, attrs: `data-tf="${i}"` })).join('')}</div>` : ''}
-  ${lowA.length + lowF.length ? `<div class="sec"><h3>Dikkat edilmesi gerekenler</h3><span class="muted small">${lowA.length + lowF.length}</span></div><div class="list">${lowA.map((a) => itemHtml({ img: icon(a.pkg), icon: '📱', t: a.label, s: appFindings(a)[0]?.title || '', score: appScore(a), attrs: `data-app="${esc(a.pkg)}"` })).join('')}${lowF.map((r, i) => itemHtml({ icon: '📄', t: r.name, s: r.findings[0]?.title || '', score: r.score, attrs: `data-lf="${i}"` })).join('')}</div>` : ''}
+  <div class="card glass ${n ? 'bg-danger' : 'bg-ok'}"><div class="rhead">${ring(n ? rec.score : 100, 104, 9, n ? 'var(--red)' : 'var(--mint)', n ? 'risk' : 'güvenli')}<div class="grow"><div class="verdict ${n ? 'v-danger' : 'v-ok'}">${n ? n + ' tehdit bulundu' : 'Tehdit bulunamadı'}</div><div class="muted small" style="margin-top:6px">${n ? 'Aşağıdaki tehditleri kaldır veya karantinaya al.' : 'Yüklü uygulamalarda ve taranan dosyalarda bilinen veya güçlü göstergeli zararlı yazılım yok.'}</div></div></div></div>
+  <div class="sumgrid">
+    <div><b>${num(sm.apps)}</b><small>Uygulama</small></div><div><b>${num(sm.system || 0)}</b><small>Sistem bileşeni</small></div>
+    <div><b>${num(sm.files)}</b><small>Dosya</small></div><div><b>${fmt(sm.bytes || 0)}</b><small>İncelenen veri</small></div>
+    <div><b class="${n ? 'v-danger' : 'v-ok'}">${n}</b><small>Tehdit</small></div><div><b>${fmtDur(sm.duration)}</b><small>Süre</small></div>
+  </div>
+  ${!res.storage ? `<div class="notice warn" style="margin-top:10px">Dosya erişim izni verilmediği için depolama taranmadı.<br><button class="btn btn-p btn-sm" id="grantSt" style="margin-top:8px">İzni ver ve depolamayı tara</button></div>` : ''}
+  ${n ? `<div class="sec"><h3>Tehditler</h3><span class="muted small">Dokun ve işlem yap</span></div><div class="list">${threatsA.map((a) => itemHtml({ img: icon(a.pkg), icon: '📱', t: a.label, s: appFindings(a)[0]?.title || '', score: appRisk(a), attrs: `data-app="${esc(a.pkg)}"` })).join('')}${threatsF.map((r, i) => itemHtml({ icon: '⚠️', t: r.name, s: r.findings[0]?.title || r.path, score: r.score, attrs: `data-tf="${i}"` })).join('')}</div>` : ''}
+  ${reviewA.length + lowF.length ? `<div class="sec"><h3>İncelemeni önerdiklerim</h3><span class="muted small">Tehdit sayılmaz</span></div><p class="tiny dim" style="margin:-4px 2px 8px">Mağaza dışından gelen ve hassas izin isteyen uygulamalar ile düşük riskli dosyalar. Tanıyorsan sorun yok.</p><div class="list">${reviewA.map((a) => itemHtml({ img: icon(a.pkg), icon: '📱', t: a.label, s: (appFindings(a)[0]?.title || '') + ' · ' + (a.trustLabel || ''), score: appRisk(a), attrs: `data-app="${esc(a.pkg)}"` })).join('')}${lowF.map((r, i) => itemHtml({ icon: '📄', t: r.name, s: r.findings[0]?.title || '', score: r.score, attrs: `data-lf="${i}"` })).join('')}</div>` : ''}
+  ${privacyA.length ? `<div class="sec"><h3>Gizlilik · riskli izinler</h3><span class="muted small">${privacyA.length} uygulama · bilgi</span></div><p class="tiny dim" style="margin:-4px 2px 8px">Bunlar güvenilir kaynaklardan (sistem, üretici, resmi mağaza) gelen uygulamalar; tehdit değiller. Sadece hassas verilere erişebildikleri için listeleniyorlar.</p><div class="list">${privacyA.slice(0, 40).map((a) => itemHtml({ img: icon(a.pkg), icon: '🔐', t: a.label, s: (a.privacy || []).map((f) => f.title).slice(0, 2).join(' · ') + ' — ' + (TRUST_LABEL[a.trust] || ''), attrs: `data-app="${esc(a.pkg)}"` })).join('')}</div>${privacyA.length > 40 ? `<p class="tiny dim">+${privacyA.length - 40} uygulama daha (İzin denetçisinde)</p>` : ''}` : ''}
+  ${devItems.length ? `<div class="sec"><h3>Cihaz ayarları</h3><span class="muted small">${sm.devBad} kritik · ${sm.devWarn} uyarı</span></div><div class="list">${devItems.map((it) => `<div class="tip ${it.status === 'bad' ? 'bad' : ''}"><span class="dot">${it.status === 'bad' ? '✕' : '!'}</span><div class="grow"><b>${esc(it.title)}</b><span>${esc(it.detail)}</span></div>${it.action ? `<button class="btn btn-g btn-sm" data-act="${esc(it.action)}">Aç</button>` : ''}</div>`).join('')}</div>` : ''}
+  <div class="sec"><h3>Tarama adımları</h3></div>
+  <div class="card steplist">${(rec.steps || []).map((st) => `<div class="stp ${st.skip ? 'skip' : ''}"><i>${st.skip ? '–' : '✓'}</i><div class="grow"><b>${esc(st.t)}</b><span>${esc(st.d)}</span></div><em>${st.ms ? fmtDur(st.ms) : ''}</em></div>`).join('')}</div>
+  <div class="sec"><h3>Güven dağılımı</h3></div>
+  <div class="card"><div class="trustbar">${['platform', 'system', 'vendor', 'known', 'store', 'none'].filter((k) => tc[k]).map((k) => `<span class="tb-${k}" style="flex:${tc[k]}" title="${TRUST_LABEL[k]}"></span>`).join('')}</div><div class="trustlegend">${['platform', 'system', 'vendor', 'known', 'store', 'none'].filter((k) => tc[k]).map((k) => `<span><i class="tb-${k}"></i>${TRUST_LABEL[k]} <b>${tc[k]}</b></span>`).join('')}</div><p class="tiny dim" style="margin:8px 0 0">${esc(dbLabel())} · Tehdit sayılan: imza eşleşmesi veya güvenilmeyen kaynaktan gelen uygulamada birlikte görülen güçlü zararlı göstergeleri.</p></div>
   <div class="grid2" style="margin-top:16px"><button class="btn btn-g" id="exHtml">${ICON.dl} HTML rapor</button><button class="btn btn-g" id="exPdf">${ICON.file} PDF rapor</button></div>
   <button class="btn btn-g btn-block" id="allApps" style="margin-top:10px">Taranan tüm uygulamaları gör (${res.apps.length})</button>`);
   const refresh = () => { res.rec = deviceRecord(res); showDeviceResult(res); };
   $$('[data-app]', b).forEach((x) => x.onclick = () => { const a = res.apps.find((y) => y.pkg === x.dataset.app); showApp(a, { back: () => showDeviceResult(res), onDone: (k) => { if (k === 'uninstalled') res.apps = res.apps.filter((y) => y !== a); refresh(); } }); });
   $$('[data-tf]', b).forEach((x) => x.onclick = () => { const r = threatsF[+x.dataset.tf]; showReport(r, { path: r.path, back: () => showDeviceResult(res), onDone: () => { res.fileReps = res.fileReps.filter((y) => y !== r); refresh(); } }); });
   $$('[data-lf]', b).forEach((x) => x.onclick = () => { const r = lowF[+x.dataset.lf]; showReport(r, { path: r.path, back: () => showDeviceResult(res), onDone: () => { res.fileReps = res.fileReps.filter((y) => y !== r); refresh(); } }); });
+  $$('[data-act]', b).forEach((x) => x.onclick = () => K.openSettings({ target: x.dataset.act }));
+  if ($('#grantSt', b)) $('#grantSt', b).onclick = async () => { const ok = await grantAllFiles(); if (ok) { closeSheet(); runDeviceScan(res.mode); } else toast('İzin verilmedi'); };
   $('#exHtml', b).onclick = () => exportRec(rec, 'html'); $('#exPdf', b).onclick = () => exportRec(rec, 'pdf');
   $('#allApps', b).onclick = () => import('./tools.js').then((m) => m.showAuditor(res.apps, () => showDeviceResult(res)));
 }

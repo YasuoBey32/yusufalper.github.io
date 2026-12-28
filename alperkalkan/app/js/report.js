@@ -44,16 +44,20 @@ export function pdfData(rec) {
   out.summary.push({ k: 'Sonuç', v: rec.verdict?.label || '-', c: rec.verdict?.key === 'ok' ? 'ok' : rec.verdict?.key === 'danger' ? 'bad' : 'warn' });
   out.summary.push({ k: 'Risk puanı', v: (rec.score ?? 0) + '/100' });
   if (s.apps != null) out.summary.push({ k: 'Uygulama', v: String(s.apps) });
+  if (s.system != null) out.summary.push({ k: 'Sistem bileşeni', v: String(s.system) });
   if (s.files != null) out.summary.push({ k: 'Dosya', v: String(s.files) });
   out.summary.push({ k: 'Tehdit', v: String(s.threats || 0), c: s.threats ? 'bad' : 'ok' });
-  if (s.suspicious != null) out.summary.push({ k: 'Şüpheli', v: String(s.suspicious), c: s.suspicious ? 'warn' : 'ok' });
+  if (s.suspicious != null) out.summary.push({ k: rec.kind === 'device' ? 'İncelenmeli' : 'Şüpheli', v: String(s.suspicious), c: s.suspicious ? 'warn' : 'ok' });
+  if (s.privacy != null) out.summary.push({ k: 'Gizlilik bilgisi', v: String(s.privacy) });
   if (s.duration != null) out.summary.push({ k: 'Süre', v: Math.round(s.duration / 1000) + ' sn' });
   if (rec.db) out.summary.push({ k: 'İmza veritabanı', v: rec.db });
   if (rec.kind === 'url') {
     const u = rec.url;
     out.sections.push({ title: 'Bağlantı', rows: [{ title: u.url, text: `Alan adı: ${u.uhost || u.host} · Kayıtlı alan: ${u.registrable || '-'}${u.note ? '\n' + u.note : ''}`, sev: u.verdict?.key === 'ok' ? 'temiz' : '' }, ...u.findings.map((f) => ({ sev: f.sev, title: f.title, text: f.desc }))] });
   }
-  if (rec.apps && rec.apps.length) out.sections.push({ title: 'Uygulamalar', rows: rec.apps.map((a) => ({ sev: a.score >= 70 ? 'yüksek' : a.score >= 40 ? 'orta' : a.score >= 15 ? 'düşük' : 'temiz', title: `${a.label} (${a.pkg}) · ${a.score}/100`, text: (a.findings || []).filter((f) => f.sev !== 'bilgi').map((f) => '• ' + f.title + ': ' + f.desc).join('\n') || 'Sorun bulunmadı.' })) });
+  if (rec.steps && rec.steps.length) out.sections.push({ title: 'Tarama adımları', rows: rec.steps.map((st) => ({ sev: st.skip ? '' : 'temiz', title: st.t + (st.ms ? ' · ' + Math.round(st.ms / 1000) + ' sn' : ''), text: st.d })) });
+  if (rec.apps && rec.apps.length) out.sections.push({ title: rec.kind === 'device' ? 'Tehditler ve incelenmesi önerilen uygulamalar' : 'Uygulamalar', rows: rec.apps.map((a) => ({ sev: a.score >= 70 ? 'yüksek' : a.score >= 40 ? 'orta' : a.score >= 15 ? 'düşük' : 'temiz', title: `${a.label} (${a.pkg}) · ${a.score}/100`, text: (a.findings || []).filter((f) => f.sev !== 'bilgi').map((f) => '• ' + f.title + ': ' + f.desc).join('\n') || 'Sorun bulunmadı.' })) });
+  if (rec.privacy && rec.privacy.length) out.sections.push({ title: 'Gizlilik · riskli izinler (tehdit değil)', rows: rec.privacy.map((a) => ({ sev: '', title: `${a.label} (${a.pkg})`, text: (a.trust ? a.trust + '\n' : '') + (a.reasons || []).join(' · ') })) });
   if (rec.files && rec.files.length) out.sections.push({ title: rec.kind === 'device' ? 'Dosyalar' : 'Dosya analizi', rows: rec.files.flatMap(fileRows) });
   const fams = [...new Set([...(rec.files || []).flatMap((f) => (f.findings || []).map((x) => x.fam)), ...(rec.apps || []).flatMap((a) => (a.findings || []).map((x) => x.fam)), ...((rec.url && rec.url.findings) || []).map((x) => x.fam)].filter(Boolean))];
   const famRows = fams.map(famInfo).filter(Boolean).filter((f) => f.risk !== 'Zararsız' || fams.length === 1).map((f) => ({ title: f.name, text: f.what + '\nNe yapmalı: ' + f.todo.join(' ') }));

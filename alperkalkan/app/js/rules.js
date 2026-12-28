@@ -40,3 +40,19 @@ export function permCategories(perms) {
   return [...cats];
 }
 export function permInfo(p) { return RULES && RULES.perms[short(p)]; }
+
+// Güçlü zararlı yazılım sezgisi (Java Trust.strongHeuristic ile aynı). Sadece güvenilmeyen, mağaza dışı uygulamalara uygulanır.
+// perms: izin adları (önekli/öneksiz); flags: {accessibility, accessibilityEnabled, deviceAdmin, noLauncher, notifListener, smsHighPrio, defaultSms}
+export function strongHeuristic(perms, flags = {}) {
+  const P = new Set((perms || []).map(short));
+  const acc = !!flags.accessibility || P.has('BIND_ACCESSIBILITY_SERVICE'), accOn = !!flags.accessibilityEnabled;
+  let sms = P.has('READ_SMS') || P.has('RECEIVE_SMS');
+  const overlay = P.has('SYSTEM_ALERT_WINDOW'), admin = !!flags.deviceAdmin, hidden = !!flags.noLauncher, notif = !!flags.notifListener, smsHigh = !!flags.smsHighPrio, install = P.has('REQUEST_INSTALL_PACKAGES');
+  if (flags.defaultSms) sms = false;
+  if (acc && sms && (overlay || admin || hidden || notif)) return 'Bankacılık truva atı profili: erişilebilirlik + SMS okuma + ' + (overlay ? 'ekran üstü pencere' : admin ? 'cihaz yöneticisi' : hidden ? 'gizli simge' : 'bildirim okuma');
+  if (hidden && sms && (smsHigh || admin || acc)) return 'SMS çalıcı profili: gizli simge + SMS yakalama + ' + (smsHigh ? 'en yüksek SMS önceliği' : admin ? 'cihaz yöneticisi' : 'erişilebilirlik');
+  if (accOn && sms && (overlay || notif || install)) return 'Erişilebilirlik hizmeti AÇIK + SMS okuma + ' + (overlay ? 'ekran üstü pencere' : notif ? 'bildirim okuma' : 'APK yükleme');
+  if (acc && admin && overlay && hidden) return 'Kalıcılık profili: erişilebilirlik + cihaz yöneticisi + ekran üstü + gizli simge';
+  if (hidden && install && acc) return 'Dropper profili: gizli simge + başka APK yükleme + erişilebilirlik';
+  return null;
+}

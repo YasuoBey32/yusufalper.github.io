@@ -1,0 +1,18 @@
+{
+ "app": "AlperKalkan",
+ "package": "com.alper.kalkan",
+ "version": "1.0.1",
+ "versionCode": 2,
+ "apk": "AlperKalkan-v1.0.1.apk",
+ "sha256": "09257fcec8721410616c3579ef3003ed9cf7418be21ca3f23b377cf5093315ba",
+ "size": 8227809,
+ "date": "2026-12-28 14:50 +03",
+ "minSdk": 24,
+ "notes": [
+  "Yanlış alarmlar giderildi: sistem, üretici ve resmi mağaza uygulamaları artık tehdit sayılmıyor; izinleri ayrı Gizlilik bölümünde.",
+  "Tehdit yalnızca imza (SHA-256) eşleşmesi veya güçlü zararlı göstergeleriyle belirleniyor.",
+  "Tam tarama çok daha hızlı: 4 iş parçacığı, APK özet önbelleği.",
+  "Zorunlu izin kurulum ekranı; depolama izni ayar sayfası ve geri dönüşte otomatik kontrol.",
+  "Yeni A harfli kalkan simgesi, ayrıntılı tarama raporu."
+ ]
+}
