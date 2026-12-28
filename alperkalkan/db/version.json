@@ -1,0 +1,46 @@
+{
+ "version": 2026122811,
+ "date": "2026-12-28 11:47 +03",
+ "format": "prefix8-sorted-v1",
+ "files": {
+  "sha256": {
+   "file": "sha256.bin",
+   "count": 143958,
+   "bytes": 1151664,
+   "sha256": "694a24dc527a1224aa30b4b27ed2597d9ccc22a68301e0cc956d6d0fcd96a3e8"
+  },
+  "md5": {
+   "file": "md5.bin",
+   "count": 4117,
+   "bytes": 32936,
+   "sha256": "702ed6358d2ae565c270abd7687db64b2438d1b3695f0fa9671a3dd495cbc0b8"
+  },
+  "sha1": {
+   "file": "sha1.bin",
+   "count": 611,
+   "bytes": 4888,
+   "sha256": "83357586c069634fc22ecb9ee5301907fde6bd7a5928cbc30e37e407c0efb16d"
+  },
+  "domains": {
+   "file": "domains.bin",
+   "count": 304138,
+   "bytes": 2433104,
+   "sha256": "d7013fdc05f37002005853f78b8f35e4f52de6f676bece5ec1f06f707130fb2c"
+  }
+ },
+ "sources": [
+  {
+   "name": "abuse.ch MalwareBazaar (son 120 gün), URLhaus yükleri, AlienVault OTX",
+   "via": "https://github.com/romainmarcoux/malicious-hash"
+  },
+  {
+   "name": "Oltalama/zararlı alan adları (OpenPhish, CERT-PL, Malwarebytes, PhishTank, red.flag.domains, C2IntelFeeds)",
+   "via": "https://github.com/romainmarcoux/malicious-domains"
+  },
+  {
+   "name": "Phishing Army topluluk listesi",
+   "via": "https://phishing.army/"
+  }
+ ],
+ "note": "EICAR test dosyası her zaman tanınır."
+}

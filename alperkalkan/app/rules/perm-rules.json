@@ -1,0 +1,430 @@
+{
+ "version": 1,
+ "note": "AlperKalkan izin kuralları. Hem JS (dosya/APK analizi) hem Java (gerçek zamanlı ve zamanlanmış tarama) aynı dosyayı okur. '@' ile başlayanlar türetilmiş bayraklardır; diğerleri 'android.permission.' öneki olmadan izin adlarıdır. 'none' listesindeki bayraklardan biri varsa kural uygulanmaz (ör. varsayılan SMS uygulaması).",
+ "categories": {
+  "camera": "Kamera",
+  "mic": "Mikrofon",
+  "location": "Konum",
+  "bglocation": "Arka planda konum",
+  "sms": "SMS",
+  "calls": "Arama ve arama kaydı",
+  "contacts": "Kişiler",
+  "storage": "Depolama",
+  "phone": "Telefon bilgisi",
+  "calendar": "Takvim",
+  "body": "Sağlık sensörleri",
+  "accounts": "Hesaplar",
+  "overlay": "Diğer uygulamaların üstünde gösterme",
+  "install": "Uygulama yükleme",
+  "usage": "Kullanım verisi",
+  "accessibility": "Erişilebilirlik hizmeti",
+  "admin": "Cihaz yöneticisi",
+  "notif": "Bildirim okuma",
+  "nearby": "Yakındaki cihazlar",
+  "media": "Fotoğraf ve videolar"
+ },
+ "perms": {
+  "CAMERA": {
+   "cat": "camera",
+   "tr": "Kamerayı kullanabilir, fotoğraf ve video çekebilir."
+  },
+  "RECORD_AUDIO": {
+   "cat": "mic",
+   "tr": "Mikrofondan ses kaydedebilir."
+  },
+  "ACCESS_FINE_LOCATION": {
+   "cat": "location",
+   "tr": "Kesin GPS konumuna erişir."
+  },
+  "ACCESS_COARSE_LOCATION": {
+   "cat": "location",
+   "tr": "Yaklaşık konuma erişir."
+  },
+  "ACCESS_BACKGROUND_LOCATION": {
+   "cat": "bglocation",
+   "tr": "Uygulama kapalıyken bile konumunu izleyebilir."
+  },
+  "READ_SMS": {
+   "cat": "sms",
+   "tr": "SMS mesajlarını (doğrulama kodları dahil) okuyabilir."
+  },
+  "RECEIVE_SMS": {
+   "cat": "sms",
+   "tr": "Gelen SMS'leri anında yakalayabilir."
+  },
+  "SEND_SMS": {
+   "cat": "sms",
+   "tr": "Senin adına SMS gönderebilir (ücretli SMS riski)."
+  },
+  "RECEIVE_MMS": {
+   "cat": "sms",
+   "tr": "Gelen MMS'leri yakalayabilir."
+  },
+  "RECEIVE_WAP_PUSH": {
+   "cat": "sms",
+   "tr": "WAP push mesajlarını yakalayabilir."
+  },
+  "READ_CALL_LOG": {
+   "cat": "calls",
+   "tr": "Arama geçmişini okuyabilir."
+  },
+  "WRITE_CALL_LOG": {
+   "cat": "calls",
+   "tr": "Arama geçmişini değiştirebilir."
+  },
+  "PROCESS_OUTGOING_CALLS": {
+   "cat": "calls",
+   "tr": "Giden aramaları görebilir ve yönlendirebilir."
+  },
+  "CALL_PHONE": {
+   "cat": "calls",
+   "tr": "Sana sormadan arama başlatabilir."
+  },
+  "ANSWER_PHONE_CALLS": {
+   "cat": "calls",
+   "tr": "Gelen aramaları cevaplayabilir."
+  },
+  "READ_PHONE_STATE": {
+   "cat": "phone",
+   "tr": "Telefon numarası, operatör ve arama durumunu görebilir."
+  },
+  "READ_PHONE_NUMBERS": {
+   "cat": "phone",
+   "tr": "Telefon numaranı okuyabilir."
+  },
+  "READ_CONTACTS": {
+   "cat": "contacts",
+   "tr": "Rehberini okuyabilir."
+  },
+  "WRITE_CONTACTS": {
+   "cat": "contacts",
+   "tr": "Rehberini değiştirebilir."
+  },
+  "GET_ACCOUNTS": {
+   "cat": "accounts",
+   "tr": "Cihazdaki hesapları listeleyebilir."
+  },
+  "READ_CALENDAR": {
+   "cat": "calendar",
+   "tr": "Takvimini okuyabilir."
+  },
+  "WRITE_CALENDAR": {
+   "cat": "calendar",
+   "tr": "Takvimini değiştirebilir."
+  },
+  "BODY_SENSORS": {
+   "cat": "body",
+   "tr": "Nabız gibi sağlık sensörlerine erişir."
+  },
+  "READ_EXTERNAL_STORAGE": {
+   "cat": "storage",
+   "tr": "Paylaşılan depolamadaki dosyaları okuyabilir."
+  },
+  "WRITE_EXTERNAL_STORAGE": {
+   "cat": "storage",
+   "tr": "Paylaşılan depolamaya yazabilir."
+  },
+  "MANAGE_EXTERNAL_STORAGE": {
+   "cat": "storage",
+   "tr": "Tüm dosyalara tam erişim ister."
+  },
+  "READ_MEDIA_IMAGES": {
+   "cat": "media",
+   "tr": "Fotoğraflarına erişir."
+  },
+  "READ_MEDIA_VIDEO": {
+   "cat": "media",
+   "tr": "Videolarına erişir."
+  },
+  "SYSTEM_ALERT_WINDOW": {
+   "cat": "overlay",
+   "tr": "Diğer uygulamaların üstüne pencere çizebilir (sahte giriş ekranı riski)."
+  },
+  "REQUEST_INSTALL_PACKAGES": {
+   "cat": "install",
+   "tr": "Başka uygulamalar indirip yüklemeyi isteyebilir."
+  },
+  "PACKAGE_USAGE_STATS": {
+   "cat": "usage",
+   "tr": "Hangi uygulamayı ne zaman kullandığını görebilir."
+  },
+  "BIND_ACCESSIBILITY_SERVICE": {
+   "cat": "accessibility",
+   "tr": "Ekranı okuyup senin yerine dokunabilir."
+  },
+  "BIND_DEVICE_ADMIN": {
+   "cat": "admin",
+   "tr": "Cihaz yöneticisi olup kaldırılmayı zorlaştırabilir."
+  },
+  "BIND_NOTIFICATION_LISTENER_SERVICE": {
+   "cat": "notif",
+   "tr": "Tüm bildirimleri (kodlar dahil) okuyabilir."
+  },
+  "BLUETOOTH_SCAN": {
+   "cat": "nearby",
+   "tr": "Yakındaki Bluetooth cihazları tarayabilir."
+  },
+  "NEARBY_WIFI_DEVICES": {
+   "cat": "nearby",
+   "tr": "Yakındaki Wi-Fi cihazlarını görebilir."
+  }
+ },
+ "combos": [
+  {
+   "id": "banker_acc_sms",
+   "sev": "yüksek",
+   "fam": "banker",
+   "all": [
+    "@accessibility"
+   ],
+   "any": [
+    "READ_SMS",
+    "RECEIVE_SMS"
+   ],
+   "title": "Erişilebilirlik + SMS okuma",
+   "desc": "Uygulama hem ekranı okuyup senin yerine dokunabiliyor hem de SMS'lerini (banka doğrulama kodları) okuyabiliyor. Bu ikili, Türkiye'de yaygın bankacılık truva atlarının (Anatsa, Hydra, Cerberus türevleri) tipik imzasıdır."
+  },
+  {
+   "id": "banker_acc_overlay",
+   "sev": "yüksek",
+   "fam": "banker",
+   "all": [
+    "@accessibility",
+    "SYSTEM_ALERT_WINDOW"
+   ],
+   "title": "Erişilebilirlik + ekran üstü pencere",
+   "desc": "Uygulama ekranı okuyabiliyor ve diğer uygulamaların üstüne pencere çizebiliyor. Banka uygulamanı açtığında üstüne sahte giriş ekranı koyan zararlılar bu yöntemi kullanır."
+  },
+  {
+   "id": "acc_admin",
+   "sev": "yüksek",
+   "fam": "banker",
+   "all": [
+    "@accessibility",
+    "@deviceAdmin"
+   ],
+   "title": "Erişilebilirlik + cihaz yöneticisi",
+   "desc": "Hem erişilebilirlik hizmeti hem cihaz yöneticisi yetkisi isteyen uygulamalar kendini kaldırılamaz hale getirebilir. Zararlılarda sık görülen kalıcılık tekniğidir."
+  },
+  {
+   "id": "sms_stealer",
+   "sev": "yüksek",
+   "fam": "smsstealer",
+   "all": [
+    "RECEIVE_SMS",
+    "INTERNET"
+   ],
+   "any": [
+    "READ_SMS",
+    "@smsHighPrio"
+   ],
+   "title": "SMS yakalayıp internete gönderebilir",
+   "desc": "Gelen SMS'leri yakalayıp internet üzerinden iletebilir. Doğrulama kodu (OTP) hırsızlığı yapan zararlıların temel yeteneğidir. Mesajlaşma uygulaması değilse dikkat et.",
+   "none": [
+    "@defaultSms"
+   ]
+  },
+  {
+   "id": "sms_send_internet",
+   "sev": "orta",
+   "fam": "smsfraud",
+   "all": [
+    "SEND_SMS"
+   ],
+   "any": [
+    "RECEIVE_SMS",
+    "READ_SMS",
+    "@noLauncher"
+   ],
+   "title": "SMS gönderme ve okuma",
+   "desc": "SMS gönderebiliyor ve gelen SMS'leri görebiliyor. Ücretli servislere gizlice abone eden (Joker benzeri) uygulamalarda görülür.",
+   "none": [
+    "@defaultSms"
+   ]
+  },
+  {
+   "id": "otp_notif",
+   "sev": "orta",
+   "fam": "banker",
+   "all": [
+    "@notifListener"
+   ],
+   "any": [
+    "SYSTEM_ALERT_WINDOW",
+    "@accessibility",
+    "RECEIVE_SMS"
+   ],
+   "title": "Bildirim okuma + ek yetki",
+   "desc": "Tüm bildirimleri okuyabiliyor ve buna ek olarak ekran üstü / erişilebilirlik / SMS yetkisi var. Bildirimlere düşen banka kodlarını çalmak için kullanılabilir.",
+   "none": [
+    "@defaultSms"
+   ]
+  },
+  {
+   "id": "stalker",
+   "sev": "yüksek",
+   "fam": "stalkerware",
+   "all": [
+    "RECORD_AUDIO",
+    "ACCESS_FINE_LOCATION"
+   ],
+   "any": [
+    "READ_SMS",
+    "READ_CALL_LOG"
+   ],
+   "anyMin": 1,
+   "plus": [
+    "@boot",
+    "ACCESS_BACKGROUND_LOCATION",
+    "@noLauncher",
+    "@accessibility"
+   ],
+   "plusMin": 2,
+   "title": "Takip yazılımı (stalkerware) özellikleri",
+   "desc": "Mikrofon, konum ve mesaj/arama geçmişine birlikte erişip açılışta otomatik başlayabiliyor. Birini gizlice izlemek için satılan takip uygulamalarının profiline uyuyor."
+  },
+  {
+   "id": "hidden_icon_sms",
+   "sev": "yüksek",
+   "fam": "dropper",
+   "all": [
+    "@noLauncher"
+   ],
+   "any": [
+    "READ_SMS",
+    "RECEIVE_SMS",
+    "SEND_SMS",
+    "BIND_ACCESSIBILITY_SERVICE",
+    "@accessibility",
+    "@deviceAdmin",
+    "REQUEST_INSTALL_PACKAGES"
+   ],
+   "title": "Gizli simge + hassas yetki",
+   "desc": "Uygulama menüde simge göstermiyor ama hassas yetkiler istiyor. Kendini gizleyen zararlıların klasik davranışıdır."
+  },
+  {
+   "id": "dropper_install",
+   "sev": "orta",
+   "fam": "dropper",
+   "all": [
+    "REQUEST_INSTALL_PACKAGES"
+   ],
+   "any": [
+    "@accessibility",
+    "@noLauncher",
+    "@sideloaded"
+   ],
+   "title": "Başka uygulama yükleyebilir",
+   "desc": "Başka APK indirip yükleme izni istiyor. Dışarıdan yüklenmiş ya da gizli bir uygulamada bu, asıl zararlıyı sonradan indiren 'dropper' davranışıdır."
+  },
+  {
+   "id": "device_admin",
+   "sev": "orta",
+   "fam": "ransomware",
+   "all": [
+    "@deviceAdmin"
+   ],
+   "title": "Cihaz yöneticisi yetkisi",
+   "desc": "Cihaz yöneticisi olarak ekran kilidini değiştirebilir, cihazı silebilir ve kaldırılmayı engelleyebilir. Kurumsal uygulamalar ve 'telefonumu bul' dışında nadiren gerekir.",
+   "weak": true
+  },
+  {
+   "id": "accessibility_only",
+   "sev": "düşük",
+   "fam": "banker",
+   "all": [
+    "@accessibility"
+   ],
+   "title": "Erişilebilirlik hizmeti tanımlı",
+   "desc": "Erişilebilirlik hizmeti ekrandaki her şeyi okuyabilir ve senin yerine dokunabilir. Güvendiğin uygulama değilse bu hizmeti açma.",
+   "weak": true
+  },
+  {
+   "id": "overlay_sms",
+   "sev": "orta",
+   "fam": "banker",
+   "all": [
+    "SYSTEM_ALERT_WINDOW"
+   ],
+   "any": [
+    "READ_SMS",
+    "RECEIVE_SMS"
+   ],
+   "title": "Ekran üstü pencere + SMS",
+   "desc": "Sahte ekran gösterip SMS kodlarını okuyabilir; bankacılık oltalamasında kullanılan bir kombinasyon.",
+   "none": [
+    "@defaultSms"
+   ]
+  },
+  {
+   "id": "spy_media",
+   "sev": "orta",
+   "fam": "spyware",
+   "all": [
+    "CAMERA",
+    "RECORD_AUDIO",
+    "@boot"
+   ],
+   "any": [
+    "@noLauncher",
+    "READ_SMS",
+    "READ_CALL_LOG",
+    "READ_CONTACTS"
+   ],
+   "title": "Kamera + mikrofon + otomatik başlama",
+   "desc": "Kamera ve mikrofona erişip cihaz açılınca kendiliğinden başlayabiliyor; kişisel verilere de erişiyor. Casus yazılımlarda görülen bir profil."
+  },
+  {
+   "id": "debuggable",
+   "sev": "düşük",
+   "fam": null,
+   "all": [
+    "@debuggable"
+   ],
+   "title": "Hata ayıklama (debug) sürümü",
+   "desc": "Uygulama 'debuggable' olarak derlenmiş. Mağazadaki resmi uygulamalar böyle olmaz; değiştirilmiş (modlu) bir kopya olabilir."
+  },
+  {
+   "id": "sideload_risky",
+   "sev": "düşük",
+   "fam": null,
+   "all": [
+    "@sideloaded"
+   ],
+   "any": [
+    "READ_SMS",
+    "RECEIVE_SMS",
+    "SEND_SMS",
+    "@accessibility",
+    "@deviceAdmin",
+    "SYSTEM_ALERT_WINDOW",
+    "@notifListener"
+   ],
+   "title": "Mağaza dışından yüklenmiş ve hassas yetkili",
+   "desc": "Bu uygulama Play Store dışından yüklenmiş ve hassas yetkiler istiyor. Nereden indirdiğini hatırlamıyorsan kaldırmayı düşün.",
+   "weak": true
+  }
+ ],
+ "privacyWeights": {
+  "accessibility": 14,
+  "admin": 10,
+  "notif": 8,
+  "sms": 7,
+  "bglocation": 6,
+  "calls": 5,
+  "mic": 4,
+  "camera": 3,
+  "location": 3,
+  "contacts": 3,
+  "overlay": 4,
+  "install": 4,
+  "usage": 3,
+  "storage": 2,
+  "phone": 1,
+  "calendar": 1,
+  "body": 2,
+  "accounts": 1,
+  "media": 1,
+  "nearby": 1
+ }
+}
