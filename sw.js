@@ -28,7 +28,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  if (url.pathname.indexOf('/alperup/app/') === 0 || url.pathname.indexOf('/sosya/app/') === 0 || url.pathname.indexOf('/alperkalkan/app/') === 0 || url.pathname.indexOf('/alperkalkan/db/') === 0 || /\.apk$/.test(url.pathname)) return;
+  if (url.pathname.indexOf('/alperup/app/') === 0 || url.pathname.indexOf('/sosya/app/') === 0 || url.pathname.indexOf('/alperkalkan/app/') === 0 || url.pathname.indexOf('/alperkalkan/db/') === 0 || /\.(apk|mp4)$/.test(url.pathname)) return;
   if (url.pathname.indexOf('/assets/video/') === 0 && /\.(mp4|webm)$/.test(url.pathname)) return;
 
   if (req.mode === 'navigate') {
