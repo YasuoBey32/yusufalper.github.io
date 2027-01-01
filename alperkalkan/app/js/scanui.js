@@ -97,7 +97,7 @@ export async function scanFiles(files, { vt = false } = {}) {
 
 export function itemHtml({ icon, img, t, s, score, attrs = '' }) {
   const k = score == null ? '' : vkey(score);
-  return `<button class="item" ${attrs}><span class="ico">${img ? `<img src="${img}" alt="">` : icon || '📄'}</span><span class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s || '')}</div></span>${score == null ? '' : `<span class="badge ${k}">${score}</span>`}</button>`;
+  return `<button class="item" ${attrs}><span class="ico">${img ? `<img src="${esc(img)}" alt="">` : icon || '📄'}</span><span class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s || '')}</div></span>${score == null ? '' : `<span class="badge ${k}">${score}</span>`}</button>`;
 }
 
 function showFileList(reports, rec) {
@@ -127,7 +127,7 @@ export function showReport(rep, ctx = {}) {
   <div class="sec"><h3>Motorlar</h3><span class="muted small">${motors.length} uygulanan</span></div>
   <div class="motors">${motors.map((m) => `<div class="motor"><span>${esc(m.name)}</span><span class="st ${m.status}"><i></i>${esc(m.status === 'detected' ? m.label : m.status === 'low' ? 'Düşük risk' : 'Temiz')}</span></div>`).join('')}</div>
   ${na.length ? `<p class="tiny dim" style="margin:8px 2px 0">Bu dosya türüne uygulanmayan: ${na.map((m) => esc(m.name)).join(', ')}</p>` : ''}
-  ${fams.length ? `<div class="sec"><h3>Tehdit türü</h3></div>${fams.map((f) => { const e = famInfo(f); return e ? `<button class="item" data-fam="${f}"><span class="ico">${e.icon}</span><span class="grow"><div class="t">${esc(e.name)}</div><div class="s">Ne yapmalı? Ansiklopedide aç</div></span></button>` : ''; }).join('')}` : ''}
+  ${fams.length ? `<div class="sec"><h3>Tehdit türü</h3></div>${fams.map((f) => { const e = famInfo(f); return e ? `<button class="item" data-fam="${esc(f)}"><span class="ico">${e.icon}</span><span class="grow"><div class="t">${esc(e.name)}</div><div class="s">Ne yapmalı? Ansiklopedide aç</div></span></button>` : ''; }).join('')}` : ''}
   ${rep.hashes ? `<div class="sec"><h3>Parmak izleri</h3></div><div class="card"><dl class="kv"><dt>SHA-256</dt><dd class="mono" data-copy="${rep.hashes.sha256}">${rep.hashes.sha256}</dd><dt>SHA-1</dt><dd class="mono" data-copy="${rep.hashes.sha1}">${rep.hashes.sha1}</dd><dt>MD5</dt><dd class="mono" data-copy="${rep.hashes.md5}">${rep.hashes.md5}</dd>${rep.meta?.entropy != null ? `<dt>Entropi</dt><dd>${rep.meta.entropy} / 8</dd>` : ''}${rep.apk ? `<dt>Paket</dt><dd>${esc(rep.apk.package)} ${esc(rep.apk.versionName || '')}</dd>` : ''}</dl><p class="tiny dim" style="margin:8px 0 0">Kopyalamak için özete dokun.</p></div>` : ''}
   <div class="sec"><h3>İşlemler</h3></div>
   <div class="list" id="acts">
