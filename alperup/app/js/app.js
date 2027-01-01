@@ -391,7 +391,7 @@ const VIEWS = {
         <p>Bursa doğumlu. 2017'den beri yazılımla uğraşıyor; siber güvenlik, RF ve donanım Ar-Ge, yazılım geliştirme alanlarında çalışıyor. Afyon Kocatepe Üniversitesi Uluslararası Ticaret ve Finansman bölümünde okuyor.</p>
         <div class="devstats"><div><b>2017</b><span>Yazılıma ilk adım</span></div><div><b>30</b><span>Resmi sertifika</span></div><div><b>9</b><span>Programlama dili</span></div><div><b>4</b><span>Donanım projesi</span></div></div>
         <div class="devtags"><span>Python</span><span>C/C++</span><span>JavaScript</span><span>Kotlin</span><span>Java</span><span>Kali Linux</span><span>ESP32-S3</span></div>
-        <div class="devlinks"><a href="https://www.yusufalper.com.tr">🌐 Web sitesi</a><a href="https://www.instagram.com/yyusufalp32">Instagram</a><a href="https://github.com/YasuoBey32">GitHub</a><a href="https://t.me/yyusufalp32">Telegram</a></div>
+        <div class="devlinks"><a href="https://www.yusufalper.com.tr">🌐 Web sitesi</a><a href="https://www.instagram.com/yyusufalp32">Instagram</a><a href="https://github.com/YasuoBey32">GitHub</a></div>
         <p class="devnote">AlperUp; yüz analizi, kişiye özel plan motoru ve bilimsel kaynak sistemiyle Türkiye için geliştirildi. 🇹🇷</p>
       </div></div>
       <p class="center" style="font-size:12px;margin-top:14px">AlperUp v1.3.0 · Geliştiren: Yusuf Alper<br>Verilerin yalnızca bu cihazda saklanır.</p></div>`;
